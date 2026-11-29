@@ -52,10 +52,14 @@ export const TeacherPortalView: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Gagal meracik soal ujian dengan AI.');
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Gagal meracik soal ujian dengan AI.');
       }
 
       const data = await response.json();
+      if (!data.questions || !Array.isArray(data.questions) || data.questions.length === 0) {
+        throw new Error('Soal tidak terbentuk. Silakan coba klik ulang.');
+      }
       setGeneratedExam(data);
     } catch (err: any) {
       console.error(err);

@@ -73,7 +73,8 @@ export const QuizView: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Gagal menghubungi generator kuis AI.');
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Gagal menghubungi generator kuis AI.');
       }
 
       const data = await response.json();
