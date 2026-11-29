@@ -13,30 +13,30 @@ import {
   ArrowRight,
   Target,
   BotMessageSquare,
-  GraduationCap,
   BookOpenCheck,
   Calendar,
   Trophy,
-  CheckCircle2,
-  Play,
   RotateCw,
-  Clock,
   ChevronRight,
-  Zap,
   Gamepad2,
   Film,
   Gift,
-  Star,
-  Check
+  Check,
+  BookOpenText,
+  LayoutGrid,
 } from 'lucide-react';
 
 interface DashboardViewProps {
   onNavigate: (tab: string) => void;
 }
 
+type MenuFilter = 'all' | 'maharah' | 'interaktif' | 'ai';
+
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const { userProfile, savedWords, progressList, quizResults, awardXP } = useAuth();
   const isGuru = userProfile?.role === 'guru';
+
+  const [menuFilter, setMenuFilter] = useState<MenuFilter>('all');
 
   // Rotating Arabic Wisdom Quotes (Mahfudzot & Hadits)
   const quotesList = [
@@ -73,12 +73,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [mysteryClaimed, setMysteryClaimed] = useState<boolean>(() => {
     return localStorage.getItem('albayan_daily_mystery_date') === new Date().toDateString();
   });
-  const [showMysteryAlert, setShowMysteryAlert] = useState<boolean>(false);
 
   const handleClaimMystery = async () => {
     if (mysteryClaimed) return;
     setMysteryClaimed(true);
-    setShowMysteryAlert(true);
     localStorage.setItem('albayan_daily_mystery_date', new Date().toDateString());
     await awardXP(15);
   };
@@ -119,6 +117,118 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     100,
     Math.round(((currentXP - prevLevelXP) / (nextLevelXP - prevLevelXP)) * 100)
   );
+
+  // Unified Beranda Menu Directory (replaces overflowing top sub-navbar)
+  const unifiedMenuItems = [
+    {
+      id: 'mufrodat',
+      category: 'maharah' as const,
+      title: 'Mufrodat Haji',
+      subtitle: 'Istima’ & Flashcard · Hlm. 4–7',
+      desc: '22 kosakata perjalanan umrah & audio pelafalan penutur.',
+      icon: BookOpen,
+      tone: 'bg-sky-50 text-sky-800',
+    },
+    {
+      id: 'hiwar',
+      category: 'maharah' as const,
+      title: 'Hiwar & Gambar',
+      subtitle: 'Maharah Kalam · Hlm. 8–12',
+      desc: 'Roleplay Salim-Jamil & kartu gambar Masjid Nabawi-Ka’bah.',
+      icon: MessageSquare,
+      tone: 'bg-sky-50 text-sky-800',
+    },
+    {
+      id: 'qiraah',
+      category: 'maharah' as const,
+      title: "Qira'ah & Manasik",
+      subtitle: "Maharah Qira'ah · Hlm. 13–18",
+      desc: '4 teks bacaan berharakat jelas & peta manasik 6 tahap.',
+      icon: BookOpenText,
+      tone: 'bg-sky-50 text-sky-800',
+    },
+    {
+      id: 'qawaid',
+      category: 'maharah' as const,
+      title: "Qawa'id Khabar",
+      subtitle: 'Kitabah & Nahwu · Hlm. 19–27',
+      desc: "Simulator Anwa'ul Khabar, Dhamir Rabith & susun kalimat.",
+      icon: Compass,
+      tone: 'bg-sky-50 text-sky-800',
+    },
+    {
+      id: 'games',
+      category: 'interaktif' as const,
+      title: 'Game Seru (XP)',
+      subtitle: 'Arena Bermain · +XP Harian',
+      desc: 'Tebak cepat mufrodat, susun paragraf Shalih & rangkai huruf.',
+      icon: Gamepad2,
+      tone: 'bg-amber-50 text-amber-800',
+    },
+    {
+      id: 'videos',
+      category: 'interaktif' as const,
+      title: 'Video Animasi',
+      subtitle: 'Teater Cerita · Audio-Visual',
+      desc: 'Animasi dialog & cerita perjalanan umrah bersuara Arab.',
+      icon: Film,
+      tone: 'bg-amber-50 text-amber-800',
+    },
+    {
+      id: 'quiz',
+      category: 'interaktif' as const,
+      title: 'Ujian & Kuis',
+      subtitle: `Evaluasi · ${quizResults.length} Riwayat`,
+      desc: 'Kuis pilihan ganda kurikulum MA & generator kuis AI.',
+      icon: Award,
+      tone: 'bg-amber-50 text-amber-800',
+    },
+    {
+      id: 'tutor',
+      category: 'ai' as const,
+      title: 'Tutor Ustadz AI',
+      subtitle: 'Asisten Belajar · 24/7',
+      desc: 'Tanya jawab mufrodat, nahwu & contoh kalimat berharakat.',
+      icon: BotMessageSquare,
+      tone: 'bg-sky-50 text-sky-800',
+    },
+    {
+      id: 'irab',
+      category: 'ai' as const,
+      title: "Bedah I'rab AI",
+      subtitle: 'Analisis Kata · Mubtada Khabar',
+      desc: 'Urai kedudukan kata, jenis isim/fi’il & harakat akhir.',
+      icon: Sparkles,
+      tone: 'bg-sky-50 text-sky-800',
+    },
+    {
+      id: 'saved',
+      category: 'ai' as const,
+      title: 'Kamus Saya',
+      subtitle: `Catatan · ${savedWords.length} Kata`,
+      desc: 'Daftar kosakata favorit pribadi yang tersimpan di Firestore.',
+      icon: Bookmark,
+      tone: 'bg-amber-50 text-amber-800',
+    },
+    ...(isGuru
+      ? [
+          {
+            id: 'teacher',
+            category: 'ai' as const,
+            title: 'Portal Guru & Bank Soal',
+            subtitle: 'Khusus Pendidik · Silabus & AI',
+            desc: 'Silabus 4 Maharah MA, RPP & generator bank soal PH/PTS/PAS.',
+            icon: BookOpenCheck,
+            tone: 'bg-amber-100 text-amber-950',
+          },
+        ]
+      : []),
+  ];
+
+  const filteredMenuItems =
+    menuFilter === 'all'
+      ? unifiedMenuItems
+      : unifiedMenuItems.filter((item) => item.category === menuFilter);
 
   // 4 Maharah Kurikulum Buku Ajar الحَجُّ وَالْعُمْرَةُ (Semester Gasal / XII MA)
   const chaptersMA = [
@@ -174,58 +284,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto pb-14">
-      
-      {/* Royal Forest Emerald Hero Banner replaced with Deep Sapphire & Light Blue */}
+      {/* Hero Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#07172b] via-[#0b2b4d] to-[#07172b] text-white p-6 sm:p-8 border border-amber-500/25 shadow-xl shadow-sky-950/20">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-radial from-amber-400/10 via-transparent to-transparent pointer-events-none" />
-        
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs text-amber-300 font-bold flex-wrap">
-              <span className="font-arabic text-sm">لَبَّيْكَ اللّٰهُمَّ عُمْرَةً وَحَجًّا</span>
+              <span className="font-arabic text-base">لَبَّيْكَ اللّٰهُمَّ عُمْرَةً وَحَجًّا</span>
               <span aria-hidden="true">·</span>
-              <span>{isGuru ? 'Portal Pendidik MA XII' : 'Buku Ajar الحَجُّ وَالْعُمْرَةُ · Semester Gasal / MA XII'}</span>
+              <span>{isGuru ? 'Portal Pendidik MA XII' : 'Buku Ajar الحَجُّ وَالْعُمْرَةُ · Semester Gasal'}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-sky-300">Disusun oleh Diko Saputra</span>
+              <span className="text-sky-300">Karya Diko Saputra</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
+            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
               Ahlan wa Sahlan, {userProfile?.displayName || 'Penuntut Ilmu'}!
             </h1>
 
             <p className="text-sky-100/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Media pembelajaran interaktif Bahasa Arab Madrasah Aliyah bertema <strong>الحَجُّ وَالْعُمْرَةُ (Haji dan Umrah)</strong>.
+              Semua modul pembelajaran Bahasa Arab bertema <strong>الحَجُّ وَالْعُمْرَةُ</strong> kini tersusun rapi dalam satu halaman Beranda ini.
               {isGuru
                 ? ' Kelola silabus 4 Maharah, Kompetensi Dasar & Indikator, serta generator bank soal ujian otomatis.'
-                : ' Jelajahi Peta Petualangan Manasik, tonton Animasi Kisah Umrah, pecahkan Game Susun Paragraf & Anwa\'ul Khabar, dan raih XP harianmu!'}
+                : ' Pilih modul materi, video animasi, game interaktif, atau Tanya Ustadz AI langsung dari menu utama di bawah.'}
             </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                onClick={() => onNavigate('qiraah')}
-                className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
-              >
-                <Compass className="w-4 h-4 text-slate-950" />
-                <span>Peta Manasik &amp; Qira&apos;ah</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={() => onNavigate('mufrodat')}
-                className="px-4 py-2.5 bg-sky-900/60 hover:bg-sky-800/70 text-sky-100 border border-sky-400/30 font-bold rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4 text-sky-300" />
-                <span>Flashcard Mufrodat</span>
-              </button>
-
-              <button
-                onClick={() => onNavigate('games')}
-                className="px-4 py-2.5 bg-sky-900/60 hover:bg-sky-800/70 text-sky-200 border border-sky-400/30 font-bold rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer"
-              >
-                <Gamepad2 className="w-4 h-4 text-amber-400" />
-                <span>Arena Game Seru</span>
-              </button>
-            </div>
           </div>
 
           {/* User Level Card */}
@@ -240,7 +320,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            {/* Level XP Progress Bar */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-slate-200">
                 <span>Poin XP</span>
@@ -281,8 +360,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               <span>Mode Guru Aktif: Silabus 4 Maharah الحَجُّ وَالْعُمْرَةُ &amp; Generator Bank Soal</span>
             </span>
             <button
+              type="button"
               onClick={() => onNavigate('teacher')}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold transition-colors cursor-pointer self-start sm:self-auto flex items-center gap-1.5 shadow-md shadow-amber-500/20"
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold transition-colors cursor-pointer self-start sm:self-auto flex items-center gap-1.5 shadow-md shadow-amber-500/20"
             >
               <span>Buka Portal Guru</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -291,28 +371,105 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         )}
       </div>
 
+      {/* ==================== UNIFIED BERANDA MENU HUB ==================== */}
+      <section className="space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+              <LayoutGrid className="w-5 h-5 text-sky-700" />
+              <span>Semua Menu Pembelajaran</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Pilih materi, media interaktif, game XP, atau fitur AI langsung dari satu tempat di Beranda.
+            </p>
+          </div>
+
+          {/* Category Filter Segmented Control */}
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start md:self-auto">
+            {[
+              { id: 'all' as const, label: 'Semua Menu' },
+              { id: 'maharah' as const, label: '4 Maharah' },
+              { id: 'interaktif' as const, label: 'Game & Video' },
+              { id: 'ai' as const, label: isGuru ? 'AI, Kamus & Guru' : 'AI & Kamus' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMenuFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  menuFilter === tab.id
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredMenuItems.map((item) => {
+            const Icon = item.icon;
+            const isGuruCard = item.id === 'teacher';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`text-left p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 group ${
+                  isGuruCard
+                    ? 'bg-amber-50/70 border-amber-300 hover:border-amber-500 hover:shadow-md'
+                    : 'bg-white border-slate-200 hover:border-sky-500 hover:shadow-md'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.tone}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-sky-700 group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-sky-700">{item.subtitle}</p>
+                    <h3 className="font-display font-bold text-base text-slate-900 group-hover:text-sky-800 transition-colors mt-0.5">
+                      {item.title}
+                    </h3>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Daily Mystery Gift & Interactive Quest Banner */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Mystery Gift Card */}
         <div
           onClick={handleClaimMystery}
-          className={`p-5 rounded-3xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+          className={`p-5 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
             mysteryClaimed
               ? 'bg-amber-50/80 border-amber-300 text-amber-950'
-              : 'bg-gradient-to-br from-amber-500 to-amber-600 border-amber-300 text-slate-950 shadow-lg shadow-amber-500/20 hover:scale-[1.02]'
+              : 'bg-gradient-to-br from-amber-400 to-amber-500 border-amber-300 text-slate-950 shadow-lg shadow-amber-500/20 hover:scale-[1.01]'
           }`}
         >
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">
+              <span className="text-xs font-extrabold uppercase tracking-wider">
                 {mysteryClaimed ? 'Klaim Berhasil' : 'Kotak Misteri Harian'}
               </span>
-              <Gift className={`w-5 h-5 ${mysteryClaimed ? 'text-amber-700' : 'text-slate-950 animate-bounce'}`} />
+              <Gift className={`w-5 h-5 ${mysteryClaimed ? 'text-amber-700' : 'text-slate-950'}`} />
             </div>
-            <h3 className="font-extrabold text-base mt-2">
+            <h3 className="font-display font-extrabold text-base mt-2">
               {mysteryClaimed ? 'Hadiah +15 XP Telah Masuk!' : 'Klaim Bonus Hikmah & XP'}
             </h3>
-            <p className="text-xs mt-1 leading-relaxed">
+            <p className="text-xs sm:text-sm mt-1 leading-relaxed">
               {mysteryClaimed
                 ? 'Kembali besok untuk membuka kotak misteri kosakata baru berikutnya!'
                 : 'Ketuk untuk membuka kata mutiara harian dan dapatkan bonus 15 XP instan!'}
@@ -331,14 +488,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-sky-500 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
         >
           <div>
-            <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="flex items-center justify-between text-xs text-slate-500">
               <span className="font-bold text-sky-700">Misi Teater Animasi</span>
-              <span className="font-bold text-amber-600 tabular-nums">+20 XP</span>
+              <span className="font-bold text-amber-700 tabular-nums">+20 XP</span>
             </div>
-            <h3 className="font-bold text-sm text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
+            <h3 className="font-display font-bold text-base text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
               Kisah Umrah, Salim-Jamil &amp; Shalih
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
               Putar animasi cerita bersuara narator Arab &amp; taklukkan kuis tiap episode Maharah.
             </p>
           </div>
@@ -354,14 +511,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-sky-500 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
         >
           <div>
-            <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="flex items-center justify-between text-xs text-slate-500">
               <span className="font-bold text-sky-700">Misi Maharah Kalam</span>
-              <span className="font-bold text-amber-600 tabular-nums">+25 XP</span>
+              <span className="font-bold text-amber-700 tabular-nums">+25 XP</span>
             </div>
-            <h3 className="font-bold text-sm text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
+            <h3 className="font-display font-bold text-base text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
               Roleplay Salim &amp; Jamil + Kartu Gambar
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
               Berlatih dialog liburan di Makkah-Madinah serta deskripsi lisan Masjid Nabawi &amp; Gua Hira.
             </p>
           </div>
@@ -428,56 +585,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Target className="w-5 h-5 text-sky-600" />
-              <h3 className="font-bold text-base text-slate-900">
+              <h3 className="font-display font-bold text-base text-slate-900">
                 Target Capaian Belajar Harian Santri
               </h3>
             </div>
-            <span className="text-xs text-slate-400">Target Hari Ini</span>
+            <span className="text-xs text-slate-500">Target Hari Ini</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Goal 1: Mufrodat */}
             <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 flex flex-col justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-800">
+                <span className="text-xs font-bold text-sky-800">
                   Target 1
                 </span>
-                <p className="font-bold text-sm text-slate-900 mt-1">Hafalan Mufrodat</p>
+                <p className="font-display font-bold text-sm text-slate-900 mt-1">Hafalan Mufrodat</p>
                 <p className="text-xs text-slate-600 mt-0.5">5 kata dengan mnemonic</p>
               </div>
-              <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs">
+              <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs tabular-nums">
                 <span className="font-bold text-sky-800">{savedWords.length}/5 Kata</span>
-                <span className="text-[11px] text-sky-600 font-semibold">{savedWords.length >= 5 ? 'Tercapai' : `${Math.round((savedWords.length / 5) * 100)}%`}</span>
+                <span className="text-xs text-sky-700 font-semibold">{savedWords.length >= 5 ? 'Tercapai' : `${Math.round((savedWords.length / 5) * 100)}%`}</span>
               </div>
             </div>
 
             {/* Goal 2: Nahwu Lab */}
             <div className="p-4 rounded-2xl bg-sky-50/40 border border-sky-100 flex flex-col justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-800">
+                <span className="text-xs font-bold text-sky-800">
                   Target 2
                 </span>
-                <p className="font-bold text-sm text-slate-900 mt-1">Eksperimen Nahwu</p>
+                <p className="font-display font-bold text-sm text-slate-900 mt-1">Eksperimen Nahwu</p>
                 <p className="text-xs text-slate-600 mt-0.5">1 simulasi rumus visual</p>
               </div>
               <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs">
                 <span className="font-bold text-sky-800">Lab Nahwu</span>
-                <span className="text-[11px] text-sky-600 font-semibold">Siap Diuji</span>
+                <span className="text-xs text-sky-700 font-semibold">Siap Diuji</span>
               </div>
             </div>
 
             {/* Goal 3: Kuis & Ujian */}
             <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-100 flex flex-col justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                <span className="text-xs font-bold text-amber-800">
                   Target 3
                 </span>
-                <p className="font-bold text-sm text-slate-900 mt-1">Uji Kompetensi</p>
+                <p className="font-display font-bold text-sm text-slate-900 mt-1">Uji Kompetensi</p>
                 <p className="text-xs text-slate-600 mt-0.5">1 evaluasi kuis harian</p>
               </div>
-              <div className="mt-4 pt-2 border-t border-amber-100 flex items-center justify-between text-xs">
+              <div className="mt-4 pt-2 border-t border-amber-100 flex items-center justify-between text-xs tabular-nums">
                 <span className="font-bold text-amber-800">{quizResults.length}/1 Kuis</span>
-                <span className="text-[11px] text-amber-600 font-semibold">{quizResults.length > 0 ? 'Tuntas' : '0%'}</span>
+                <span className="text-xs text-amber-700 font-semibold">{quizResults.length > 0 ? 'Tuntas' : '0%'}</span>
               </div>
             </div>
           </div>
@@ -488,11 +645,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Trophy className="w-5 h-5 text-amber-600" />
-              <h3 className="font-bold text-base text-slate-900">
+              <h3 className="font-display font-bold text-base text-slate-900">
                 Peringkat Santri MA
               </h3>
             </div>
-            <span className="text-[11px] text-slate-400">Pekan Ini</span>
+            <span className="text-xs text-slate-500">Pekan Ini</span>
           </div>
 
           <div className="space-y-2.5">
@@ -506,26 +663,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] ${
-                    s.rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-600'
+                  <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs tabular-nums ${
+                    s.rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'
                   }`}>
                     {s.rank}
                   </span>
                   <div>
                     <p className="font-bold text-slate-900 leading-tight">{s.name}</p>
-                    <p className="text-[10px] text-slate-500">{s.madrasah}</p>
+                    <p className="text-xs text-slate-500">{s.madrasah}</p>
                   </div>
                 </div>
 
-                <div className="text-right">
+                <div className="text-right tabular-nums">
                   <span className="font-extrabold text-sky-800">{s.xp} XP</span>
-                  <p className="text-[9px] text-amber-700 font-semibold">{s.badge}</p>
+                  <p className="text-xs text-amber-700 font-semibold">{s.badge}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <p className="text-[11px] text-slate-500 text-center pt-1">
+          <p className="text-xs text-slate-600 text-center pt-1 tabular-nums">
             Poin Anda saat ini: <strong className="text-sky-800">{currentXP} XP</strong>
           </p>
         </div>

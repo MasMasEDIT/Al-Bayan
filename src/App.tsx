@@ -19,7 +19,21 @@ import { TeacherPortalView } from './components/TeacherPortalView';
 import { GamesView } from './components/GamesView';
 import { VideoLearningView } from './components/VideoLearningView';
 import { QiraahView } from './components/QiraahView';
-import { Loader2, Sparkles, ShieldCheck } from 'lucide-react';
+import { Loader2, Sparkles, ShieldCheck, ArrowLeft } from 'lucide-react';
+
+const MODULE_LABELS: Record<string, string> = {
+  games: 'Game Seru (XP)',
+  videos: 'Video Animasi Cerita',
+  mufrodat: "Maharah Istima' & Mufrodat Haji",
+  hiwar: 'Maharah Kalam: Hiwar & Kartu Gambar',
+  qiraah: "Maharah Qira'ah & Peta Manasik",
+  qawaid: "Maharah Kitabah & Anwa'ul Khabar",
+  irab: "Bedah Kalimat & I'rab AI",
+  quiz: 'Ujian & Kuis Evaluasi',
+  tutor: 'Tutor Ustadz Al-Bayan AI',
+  saved: 'Kamus Pribadi Saya',
+  teacher: 'Portal Guru & Bank Soal AI',
+};
 
 const MainAppContent: React.FC = () => {
   const { currentUser, loading } = useAuth();
@@ -39,7 +53,7 @@ const MainAppContent: React.FC = () => {
     );
   }
 
-  // Wajib Login Guard: If not signed in, show Login page with Google Sign-in for Siswa & Guru
+  // Wajib Login Guard: If not signed in, show Login page with registration & Google Sign-in for Siswa & Guru
   if (!currentUser) {
     return <LoginView />;
   }
@@ -50,6 +64,25 @@ const MainAppContent: React.FC = () => {
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
+        {activeTab !== 'dashboard' && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => setActiveTab('dashboard')}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-400 text-slate-800 hover:text-sky-900 text-xs font-bold transition-colors cursor-pointer shadow-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-sky-700" />
+              <span>Kembali ke Menu Beranda</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+              <span>Beranda</span>
+              <span aria-hidden="true">/</span>
+              <span className="font-bold text-slate-900">{MODULE_LABELS[activeTab] || 'Modul Belajar'}</span>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'dashboard' && <DashboardView onNavigate={setActiveTab} />}
         {activeTab === 'games' && <GamesView />}
         {activeTab === 'videos' && <VideoLearningView />}
