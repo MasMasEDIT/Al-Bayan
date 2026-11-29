@@ -229,22 +229,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
 
           {/* User Level Card */}
-          <div className="bg-slate-950/70 border border-sky-700/50 rounded-2xl p-4 sm:p-5 min-w-[260px] backdrop-blur-md space-y-3">
+          <div className="bg-slate-950/75 border border-sky-700/50 rounded-2xl p-5 min-w-[260px] backdrop-blur-md space-y-3">
             <div className="flex items-center gap-3 pb-3 border-b border-sky-900/50">
               <div className="w-10 h-10 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-sm ring-2 ring-amber-400/40">
                 {userProfile?.displayName?.[0] || 'S'}
               </div>
               <div>
-                <p className="font-bold text-xs text-white line-clamp-1">{userProfile?.displayName}</p>
-                <p className="text-[10px] text-amber-400 font-medium">{levelTitle}</p>
+                <p className="font-bold text-sm text-white line-clamp-1">{userProfile?.displayName}</p>
+                <p className="text-xs text-amber-300 font-medium">{levelTitle}</p>
               </div>
             </div>
 
             {/* Level XP Progress Bar */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] text-slate-300">
+              <div className="flex items-center justify-between text-xs text-slate-200">
                 <span>Poin XP</span>
-                <span className="font-bold text-amber-300">{currentXP} / {nextLevelXP} XP</span>
+                <span className="font-bold text-amber-300 tabular-nums">{currentXP} / {nextLevelXP} XP</span>
               </div>
               <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                 <div
@@ -254,21 +254,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 text-center">
+            <div className="grid grid-cols-2 gap-2 pt-1 text-center tabular-nums">
               <div>
                 <div className="flex items-center justify-center gap-1 text-amber-400 font-bold text-base">
                   <Flame className="w-4 h-4 fill-amber-400 text-amber-400" />
                   <span>{userProfile?.streak || 1} Hari</span>
                 </div>
-                <p className="text-[10px] text-slate-400">Streak Belajar</p>
+                <p className="text-xs text-slate-300">Streak Belajar</p>
               </div>
 
               <div>
-                <div className="flex items-center justify-center gap-1 text-sky-400 font-bold text-base">
+                <div className="flex items-center justify-center gap-1 text-sky-300 font-bold text-base">
                   <Trophy className="w-4 h-4 text-sky-400" />
                   <span>{progressList.filter((p) => p.completed).length} Bab</span>
                 </div>
-                <p className="text-[10px] text-slate-400">Materi Tuntas</p>
+                <p className="text-xs text-slate-300">Materi Tuntas</p>
               </div>
             </div>
           </div>
@@ -535,11 +535,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-sky-600" />
               <span>Peta 4 Maharah: الحَجُّ وَالْعُمْرَةُ (Buku Ajar Semester Gasal MA)</span>
             </h2>
-            <p className="text-xs text-slate-500">Klik setiap kartu Maharah untuk membuka materi, latihan pemahaman, atau simulator kaidah</p>
+            <p className="text-xs sm:text-sm text-slate-600">Klik setiap kartu Maharah untuk membuka materi, latihan pemahaman, atau simulator kaidah</p>
           </div>
           <button
             onClick={() => onNavigate('qiraah')}
@@ -559,28 +559,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             >
               <div>
                 <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-bold text-amber-800 text-[11px]">
+                  <span className="font-bold text-amber-800">
                     Tahap {c.num} · {c.level}
                   </span>
-                  <span className="font-arabic text-sky-800 text-base font-bold">
+                  <span className="font-arabic text-sky-800 text-lg font-bold">
                     {c.arab}
                   </span>
                 </div>
 
-                <h3 className="font-bold text-sm text-slate-900 group-hover:text-sky-700 transition-colors">
+                <h3 className="font-display font-bold text-base text-slate-900 group-hover:text-sky-700 transition-colors">
                   {c.judul}
                 </h3>
 
-                <p className="text-[11px] text-slate-500 mt-2 font-medium">
-                  Fokus Materi: <span className="text-slate-700">{c.fokus}</span>
+                <p className="text-xs sm:text-sm text-slate-600 mt-2 font-medium leading-relaxed">
+                  Fokus Materi: <span className="text-slate-800">{c.fokus}</span>
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                <span className="text-slate-400 font-medium">{c.totalItems}</span>
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium tabular-nums">{c.totalItems}</span>
                 <span className="font-bold text-sky-700 group-hover:translate-x-1 transition-transform flex items-center gap-1">
                   <span>Buka Modul</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-4 h-4" />
                 </span>
               </div>
             </div>

@@ -71,17 +71,17 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base sm:text-lg text-white tracking-tight">
+                <span className="font-display font-extrabold text-base sm:text-lg text-white tracking-tight whitespace-nowrap">
                   Al-Bayan
                 </span>
                 <span className="font-arabic text-amber-300 text-lg font-bold">
                   الْبَيَان
                 </span>
-                <span className="hidden sm:inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-sky-950/90 text-sky-200 border border-sky-400/30">
+                <span className="hidden sm:inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-950/90 text-sky-200 border border-sky-400/30 whitespace-nowrap">
                   MA XII · الحج والعمرة
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-sky-300/80 font-medium">
+              <p className="text-xs text-sky-200/85 font-medium">
                 Buku Ajar Bahasa Arab Madrasah Aliyah Semester Gasal
               </p>
             </div>
@@ -103,25 +103,25 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
               {isGuru ? (
                 <>
                   <BookOpenCheck className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="text-[11px]">Guru MA</span>
+                  <span className="text-xs">Guru MA</span>
                 </>
               ) : (
                 <>
                   <GraduationCap className="w-3.5 h-3.5 text-sky-300" />
-                  <span className="text-[11px]">Siswa MA</span>
+                  <span className="text-xs">Siswa MA</span>
                 </>
               )}
-              <RotateCw className="w-3 h-3 text-slate-400 opacity-60" />
+              <RotateCw className="w-3 h-3 text-slate-400 opacity-70" />
             </button>
 
             {/* Copyright DikoSaputra Badge */}
-            <div className="hidden lg:flex items-center text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-400/30 px-2.5 py-1 rounded-full shadow-xs">
+            <div className="hidden lg:flex items-center text-xs font-bold text-amber-300 bg-amber-500/15 border border-amber-400/30 px-2.5 py-1 rounded-full shadow-xs whitespace-nowrap">
               <span>© DikoSaputra</span>
             </div>
 
             {/* User Stats Badges (Streak & XP) */}
             {userProfile && (
-              <div className="hidden md:flex items-center gap-2 bg-slate-900/60 px-3 py-1 rounded-full border border-sky-800/50 text-xs">
+              <div className="hidden md:flex items-center gap-2 bg-slate-900/60 px-3 py-1 rounded-full border border-sky-800/50 text-xs tabular-nums">
                 {/* Streak */}
                 <div className="flex items-center gap-1 text-amber-300 font-semibold" title="Hari beruntun belajar">
                   <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
