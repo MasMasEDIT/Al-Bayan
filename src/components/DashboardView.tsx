@@ -120,61 +120,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     Math.round(((currentXP - prevLevelXP) / (nextLevelXP - prevLevelXP)) * 100)
   );
 
-  // 6 Bab Silabus Kelas 10 MA (KMA 183)
+  // 4 Maharah Kurikulum Buku Ajar الحَجُّ وَالْعُمْرَةُ (Semester Gasal / XII MA)
   const chaptersMA = [
     {
       num: 1,
-      arab: 'التَّحِيَّاتُ وَالتَّعَارُفُ',
-      judul: 'Sapaan, Perkenalan & Biodata Santri',
-      fokus: 'أَقْسَامُ الْكَلَامِ (Isim, Fi\'il, Huruf) & الضَّمَائِرُ',
+      tabTarget: 'mufrodat',
+      arab: 'مَهَارَةُ الْاِسْتِمَاعِ',
+      judul: "Maharah Istima' · Mufrodat & Audio Al-'Umrah",
+      fokus: 'Kosakata Manasik Hlm. 5 & Simak Kisah Perjalanan Umrah',
       completed: progressList.some((p) => p.category === 'mufrodat' && p.completed),
-      totalItems: '24 Kosakata',
-      level: 'Semester Ganjil',
+      totalItems: '22 Kosakata + Audio',
+      level: 'Hlm. 4–7',
     },
     {
       num: 2,
-      arab: 'الْأُسْرَةُ وَالْبَيْتُ',
-      judul: 'Keluarga & Tempat Tinggal Santri',
-      fokus: 'الضَّمَائِرُ الْمُتَّصِلَةُ & أَدَوَاتُ الاِسْتِفْهَامِ',
-      completed: false,
-      totalItems: '18 Kosakata',
-      level: 'Semester Ganjil',
+      tabTarget: 'hiwar',
+      arab: 'مَهَارَةُ الْكَلَامِ',
+      judul: 'Maharah Kalam · Hiwar Salim & Jamil + Kartu Gambar',
+      fokus: 'Dialog Liburan Makkah-Madinah & Monolog 4 Gambar Suci',
+      completed: progressList.some((p) => p.category === 'hiwar' && p.completed),
+      totalItems: '3 Hiwar + 4 Gambar',
+      level: 'Hlm. 8–12',
     },
     {
       num: 3,
-      arab: 'الْمَدْرَسَةُ وَمَرَافِقُهَا',
-      judul: 'Fasilitas & Lingkungan Madrasah Aliyah',
-      fokus: 'أَسْمَاءُ الْإِشَارَةِ & النَّعْتُ وَالْمَنْعُوْتُ',
-      completed: false,
-      totalItems: '20 Kosakata',
-      level: 'Semester Ganjil',
+      tabTarget: 'qiraah',
+      arab: 'مَهَارَةُ الْقِرَاءَةِ',
+      judul: "Maharah Qira'ah · Studio Bacaan & Peta Manasik",
+      fokus: '4 Teks Bacaan, Uji Benar/Salah (صحيح/خطأ) & Rute Haji Zahrah',
+      completed: progressList.some((p) => p.category === 'qiraah' && p.completed),
+      totalItems: '4 Teks + 6 Tahap Manasik',
+      level: 'Hlm. 13–18',
     },
     {
       num: 4,
-      arab: 'الْحَيَاةُ الْيَوْمِيَّةُ',
-      judul: 'Keseharian Santri (Bangun Tidur - Malam)',
-      fokus: 'الْجُمْلَةُ الْفِعْلِيَّةُ & تَصْرِيْفُ الْأَفْعَالِ',
-      completed: false,
-      totalItems: '22 Kosakata',
-      level: 'Semester Genap',
-    },
-    {
-      num: 5,
-      arab: 'الْهِوَايَةُ وَالتَّرْوِيْحُ',
-      judul: 'Hobi & Ekstrakurikuler di Madrasah',
-      fokus: 'أَنْ النَّاصِبَةُ + الْفِعْلُ الْمُضَارِعُ',
-      completed: false,
-      totalItems: '16 Kosakata',
-      level: 'Semester Genap',
-    },
-    {
-      num: 6,
-      arab: 'الطَّعَامُ وَالشَّرَابُ',
-      judul: 'Makanan Halal Thayyib & Kantin MA',
-      fokus: 'الْجُمْلَةُ الاِسْمِيَّةُ (الْمُبْتَدَأُ وَالْخَبَرُ)',
-      completed: false,
-      totalItems: '15 Kosakata',
-      level: 'Semester Genap',
+      tabTarget: 'qawaid',
+      arab: 'مَهَارَةُ الْكِتَابَةِ وَالْقَوَاعِدِ',
+      judul: "Maharah Kitabah · Anwa'ul Khabar & Tartibul Jumal",
+      fokus: 'Simulator Khabar "الحاج", Dhamir Rabith & Rangkai Huruf',
+      completed: progressList.some((p) => p.category === 'qawaid' && p.completed),
+      totalItems: 'Lab Khabar + Paragraf',
+      level: 'Hlm. 19–27',
     },
   ];
 
@@ -195,12 +181,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs text-amber-300 font-bold">
-              <span className="font-arabic text-sm">صَبَاحُ الْخَيْرِ وَالسُّرُوْرِ</span>
+            <div className="flex items-center gap-2 text-xs text-amber-300 font-bold flex-wrap">
+              <span className="font-arabic text-sm">لَبَّيْكَ اللّٰهُمَّ عُمْرَةً وَحَجًّا</span>
               <span aria-hidden="true">·</span>
-              <span>{isGuru ? 'Portal Pendidik Bahasa Arab MA' : 'Ruang Belajar Santri Kelas 10 MA'}</span>
+              <span>{isGuru ? 'Portal Pendidik MA XII' : 'Buku Ajar الحَجُّ وَالْعُمْرَةُ · Semester Gasal / MA XII'}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-sky-300">DikoSaputra</span>
+              <span className="text-sky-300">Disusun oleh Diko Saputra</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
@@ -208,20 +194,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             </h1>
 
             <p className="text-sky-100/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Media pembelajaran interaktif Bahasa Arab Kelas 10 Madrasah Aliyah kurikulum Kemenag KMA 183.
-              {isGuru 
-                ? ' Akses perangkat pembelajaran terstruktur, capaian pembelajaran (CP), serta generator instrumen bank soal ujian.'
-                : ' Asah hafalan dengan Flashcard Mnemonic 3D, tonton video animasi santri, taklukkan arena game, dan raih poin XP harianmu!'}
+              Media pembelajaran interaktif Bahasa Arab Madrasah Aliyah bertema <strong>الحَجُّ وَالْعُمْرَةُ (Haji dan Umrah)</strong>.
+              {isGuru
+                ? ' Kelola silabus 4 Maharah, Kompetensi Dasar & Indikator, serta generator bank soal ujian otomatis.'
+                : ' Jelajahi Peta Petualangan Manasik, tonton Animasi Kisah Umrah, pecahkan Game Susun Paragraf & Anwa\'ul Khabar, dan raih XP harianmu!'}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
-                onClick={() => onNavigate('mufrodat')}
+                onClick={() => onNavigate('qiraah')}
                 className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
               >
-                <BookOpen className="w-4 h-4 text-slate-950" />
-                <span>Buka Flashcard Mnemonic</span>
+                <Compass className="w-4 h-4 text-slate-950" />
+                <span>Peta Manasik &amp; Qira&apos;ah</span>
                 <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={() => onNavigate('mufrodat')}
+                className="px-4 py-2.5 bg-sky-900/60 hover:bg-sky-800/70 text-sky-100 border border-sky-400/30 font-bold rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 text-sky-300" />
+                <span>Flashcard Mufrodat</span>
               </button>
 
               <button
@@ -284,7 +278,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           <div className="mt-6 pt-4 border-t border-sky-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <span className="text-amber-300 flex items-center gap-2 font-semibold">
               <BookOpenCheck className="w-4 h-4" />
-              <span>Mode Guru Aktif: Silabus KMA 183 & Generator Bank Soal Ujian Kelas 10 MA</span>
+              <span>Mode Guru Aktif: Silabus 4 Maharah الحَجُّ وَالْعُمْرَةُ &amp; Generator Bank Soal</span>
             </span>
             <button
               onClick={() => onNavigate('teacher')}
@@ -338,18 +332,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         >
           <div>
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-bold text-sky-700">Misi Video Animasi</span>
-              <span className="font-bold text-amber-600">+20 XP</span>
+              <span className="font-bold text-sky-700">Misi Teater Animasi</span>
+              <span className="font-bold text-amber-600 tabular-nums">+20 XP</span>
             </div>
             <h3 className="font-bold text-sm text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
-              Nonton Animasi Bab 1-6
+              Kisah Umrah, Salim-Jamil &amp; Shalih
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              Tonton dialog visual kartun santri dan jawab kuis pemahaman tiap bab.
+              Putar animasi cerita bersuara narator Arab &amp; taklukkan kuis tiap episode Maharah.
             </p>
           </div>
           <div className="mt-4 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-800">
-            <span>Tonton Video</span>
+            <span>Tonton Animasi</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </div>
         </div>
@@ -361,14 +355,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         >
           <div>
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-bold text-sky-700">Misi Simulasi Chat</span>
-              <span className="font-bold text-amber-600">+25 XP</span>
+              <span className="font-bold text-sky-700">Misi Maharah Kalam</span>
+              <span className="font-bold text-amber-600 tabular-nums">+25 XP</span>
             </div>
             <h3 className="font-bold text-sm text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
-              Simulasi Chat WhatsApp Santri
+              Roleplay Salim &amp; Jamil + Kartu Gambar
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              Latihan roleplay percakapan dan pilih balasan yang sopan saat ta'aruf.
+              Berlatih dialog liburan di Makkah-Madinah serta deskripsi lisan Masjid Nabawi &amp; Gua Hira.
             </p>
           </div>
           <div className="mt-4 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-800">
@@ -537,36 +531,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* 6 Bab Kurikulum Bahasa Arab Kelas 10 MA (KMA 183) */}
+      {/* 4 Maharah Kurikulum Buku Ajar الحج والعمرة */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-sky-600" />
-              <span>Daftar Bab Kurikulum Bahasa Arab Kelas X MA</span>
+              <span>Peta 4 Maharah: الحَجُّ وَالْعُمْرَةُ (Buku Ajar Semester Gasal MA)</span>
             </h2>
-            <p className="text-xs text-slate-500">Materi resmi Kemenag KMA 183 Semester Ganjil & Genap</p>
+            <p className="text-xs text-slate-500">Klik setiap kartu Maharah untuk membuka materi, latihan pemahaman, atau simulator kaidah</p>
           </div>
           <button
-            onClick={() => onNavigate('mufrodat')}
+            onClick={() => onNavigate('qiraah')}
             className="text-xs font-bold text-sky-700 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
           >
-            <span>Buka Seluruh Materi</span>
+            <span>Buka Peta Manasik</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {chaptersMA.map((c) => (
             <div
               key={c.num}
-              onClick={() => onNavigate('mufrodat')}
+              onClick={() => onNavigate(c.tabTarget)}
               className="bg-white p-5 rounded-3xl border border-slate-200 hover:border-sky-500 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-center justify-between text-xs mb-2">
                   <span className="font-bold text-amber-800 text-[11px]">
-                    Bab {c.num} · {c.level}
+                    Tahap {c.num} · {c.level}
                   </span>
                   <span className="font-arabic text-sky-800 text-base font-bold">
                     {c.arab}
@@ -578,14 +572,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 </h3>
 
                 <p className="text-[11px] text-slate-500 mt-2 font-medium">
-                  Fokus Kaidah: <span className="text-slate-700">{c.fokus}</span>
+                  Fokus Materi: <span className="text-slate-700">{c.fokus}</span>
                 </p>
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
                 <span className="text-slate-400 font-medium">{c.totalItems}</span>
                 <span className="font-bold text-sky-700 group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                  <span>Mulai Bab</span>
+                  <span>Buka Modul</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </span>
               </div>
@@ -596,7 +590,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
       {/* Copyright Attribution */}
       <div className="text-center text-xs text-slate-400 pt-2">
-        Al-Bayan • Media Belajar Bahasa Arab Kelas 10 Madrasah Aliyah • Hak Cipta © 2026 DikoSaputra
+        Al-Bayan • Buku Ajar الحج والعمرة Madrasah Aliyah Semester Gasal • Hak Cipta © 2026 DikoSaputra
       </div>
     </div>
   );

@@ -36,17 +36,15 @@ export const MufrodatView: React.FC = () => {
   const [showModernPhrases, setShowModernPhrases] = useState<boolean>(false);
 
   const chapters = [
-    'Semua Bab',
-    'Bab 1: التحيات والتعارف',
-    'Bab 2: الأسرة والبيت',
-    'Bab 3: المدرسة ومرافقها',
-    'Bab 4: الحياة اليومية',
-    'Bab 5: الهواية والترويح',
-    'Bab 6: الطعام والشراب',
+    'Semua Maharah',
+    "Maharah Istima'",
+    'Maharah Kalam',
+    "Maharah Qira'ah",
+    'Maharah Kitabah',
   ];
 
   const filteredMufrodat = MUFRODAT_DATA.filter((item) => {
-    const matchChapter = selectedChapter === 'Semua Bab' || item.chapter.includes(selectedChapter.split(':')[0]);
+    const matchChapter = selectedChapter === 'Semua Maharah' || item.chapter.includes(selectedChapter);
     const matchSearch =
       item.arabic.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.meaning.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -70,7 +68,7 @@ export const MufrodatView: React.FC = () => {
         arabic: item.arabic,
         transliteration: item.transliteration,
         meaning: item.meaning,
-        category: `${item.chapter.split(':')[0]} - ${item.category}`,
+        category: `${item.chapter} - ${item.category}`,
       });
     }
   };
@@ -125,18 +123,18 @@ export const MufrodatView: React.FC = () => {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Mufrodat Tematik Kelas 10 MA
+              Mufrodat Tematik: Haji & Umrah (MA XII)
             </h1>
             <span className="font-arabic text-2xl text-sky-700 font-bold">
-              المُفْرَدَاتُ التَّعْلِيْمِيَّة
+              قَائِمَةُ الْمُفْرَدَاتِ
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500 mt-1.5">
-            <span>Kurikulum KMA 183</span>
+            <span>Buku Ajar الحَجُّ وَالْعُمْرَةُ (Hlm. 5, 9, 14, 20)</span>
             <span aria-hidden="true">·</span>
             <span>Metode Mnemonic 3D</span>
             <span aria-hidden="true">·</span>
-            <span className="text-amber-700 font-semibold">Karya DikoSaputra</span>
+            <span className="text-amber-700 font-semibold">Disusun Oleh Diko Saputra</span>
           </div>
         </div>
 
@@ -175,7 +173,7 @@ export const MufrodatView: React.FC = () => {
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Cari kata Arab, latin, arti, atau kata kunci..."
+            placeholder="Cari mufrodat Haji & Umrah, latin, atau artinya..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -188,11 +186,11 @@ export const MufrodatView: React.FC = () => {
         {/* Mood/Category Segmented Filter */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
-            { id: 'semua', label: 'Semua Mood' },
-            { id: 'gaul', label: '🔥 Ungkapan Keren' },
-            { id: 'dasar', label: '✨ Dasar Ta\'aruf' },
-            { id: 'keseharian', label: '🏠 Keseharian' },
-            { id: 'akademik', label: '📚 Akademik MA' },
+            { id: 'semua', label: 'Semua Tema' },
+            { id: 'ibadah', label: 'Ibadah Manasik' },
+            { id: 'lokasi', label: 'Tempat Suci' },
+            { id: 'aktivitas', label: 'Aktivitas & Hidangan' },
+            { id: 'perasaan', label: 'Perasaan & Doa' },
           ].map((m) => (
             <button
               key={m.id}
@@ -212,7 +210,7 @@ export const MufrodatView: React.FC = () => {
         </div>
       </div>
 
-      {/* Chapter Tabs */}
+      {/* Maharah Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         {chapters.map((ch) => (
@@ -532,13 +530,13 @@ export const MufrodatView: React.FC = () => {
         </div>
       )}
 
-      {/* Modern Youth Santri Slang Phrases Showcase */}
+      {/* Ungkapan Talbiyah & Doa Manasik Populer */}
       <div className="rounded-3xl bg-gradient-to-br from-[#071a2e] to-[#061526] p-6 text-white border border-amber-500/30 shadow-xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-amber-400" />
             <h3 className="font-bold text-base text-white">
-              Ungkapan Santun & Gaul Santri Aliyah (Tren Arab Modern)
+              Ungkapan Talbiyah, Niat &amp; Doa Manasik Populer (الحَجُّ وَالْعُمْرَةُ)
             </h3>
           </div>
           <button

@@ -1,9 +1,12 @@
-import React, { createContext, useContext, useEffect, useState, useTransition } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useTransition } from 'react';
 import {
   User,
   signInWithPopup,
   signOut,
   onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
 } from 'firebase/auth';
 import {
   doc,
@@ -17,8 +20,23 @@ import { auth, db, googleProvider } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { UserProfile, UserRole, SavedWord, LessonProgress, QuizResult } from '../types';
 
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  schoolName?: string;
+  kelas?: string;
+}
+
+export interface EmailLoginPayload {
+  email: string;
+  password: string;
+  role?: UserRole;
+}
+
 interface AuthContextType {
-  currentUser: { uid: string; email: string | null; displayName: string | null; photoURL: string | null } | null;
+  currentUser: User | null;
   userProfile: UserProfile | null;
   selectedLoginRole: UserRole;
   setSelectedLoginRole: (role: UserRole) => void;
@@ -26,9 +44,12 @@ interface AuthContextType {
   progressList: LessonProgress[];
   quizResults: QuizResult[];
   loading: boolean;
+  authSubmitting: boolean;
   loginError: string | null;
+  clearLoginError: () => void;
   signInWithGoogle: (preferredRole?: UserRole) => Promise<void>;
-  loginWithDemoAccount: (role: UserRole) => Promise<void>;
+  registerWithEmail: (payload: RegisterPayload) => Promise<void>;
+  loginWithEmail: (payload: EmailLoginPayload) => Promise<void>;
   updateUserRole: (newRole: UserRole) => Promise<void>;
   logout: () => Promise<void>;
   awardXP: (amount: number) => Promise<void>;
@@ -58,81 +79,53 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const DEMO_USERS = {
-  siswa: {
-    uid: 'demo_siswa_aliyah_10',
-    email: 'siswa.aliyah@albayan.edu',
-    displayName: 'Ahmad Fauzi (Siswa Kelas 10-A)',
-    photoURL: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-    role: 'siswa' as UserRole,
-    kelas: 'Kelas 10-A Madrasah Aliyah',
-    schoolName: 'MAN 1 Model (Madrasah Aliyah Negeri)',
-    xp: 280,
-    streak: 6,
-    level: 'Menengah',
-    createdAt: '2026-07-15T08:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  guru: {
-    uid: 'demo_guru_aliyah_ustadz',
-    email: 'guru.aliyah@albayan.edu',
-    displayName: 'Ustadz H. Mansyur, Lc., M.Pd.',
-    photoURL: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80',
-    role: 'guru' as UserRole,
-    kelas: 'Guru Pengampu Kelas 10 MA',
-    schoolName: 'MAN 1 Model (Madrasah Aliyah Negeri)',
-    xp: 850,
-    streak: 15,
-    level: 'Mahir',
-    createdAt: '2026-07-01T08:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-};
+function mapFirebaseAuthError(err: any): string {
+  const code = err?.code || '';
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'Email ini sudah terdaftar. Silakan pindah ke tab "Masuk Akun" atau gunakan Akun Google.';
+    case 'auth/invalid-email':
+      return 'Format alamat email tidak valid. Periksa kembali penulisan email Anda.';
+    case 'auth/weak-password':
+      return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter kombinasi huruf dan angka.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Email atau kata sandi salah. Pastikan akun sudah dibuat atau periksa kembali sandi Anda.';
+    case 'auth/too-many-requests':
+      return 'Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat lalu coba lagi.';
+    case 'auth/operation-not-allowed':
+      return 'Metode Daftar/Masuk Email & Sandi belum diaktifkan di Firebase Console project "al-bayan-cb84f". Aktifkan provider Email/Password di menu Authentication > Sign-in method, atau masuk menggunakan Akun Google.';
+    case 'auth/popup-closed-by-user':
+      return 'Jendela login Google ditutup sebelum selesai.';
+    default:
+      return err?.message || 'Terjadi kendala otentikasi. Silakan coba lagi.';
+  }
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<{ uid: string; email: string | null; displayName: string | null; photoURL: string | null } | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [selectedLoginRole, setSelectedLoginRole] = useState<UserRole>('siswa');
+  const selectedRoleRef = useRef<UserRole>('siswa');
+  const isRegisteringRef = useRef<boolean>(false);
+
   const [savedWords, setSavedWords] = useState<SavedWord[]>([]);
   const [progressList, setProgressList] = useState<LessonProgress[]>([]);
   const [quizResults, setQuizResults] = useState<QuizResult[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  // Check for saved demo session in localStorage or Firebase Auth
+  const handleSetSelectedRole = (role: UserRole) => {
+    selectedRoleRef.current = role;
+    setSelectedLoginRole(role);
+  };
+
+  const clearLoginError = () => setLoginError(null);
+
   useEffect(() => {
-    const savedDemoKey = localStorage.getItem('albayan_demo_user_role');
-    if (savedDemoKey && (savedDemoKey === 'siswa' || savedDemoKey === 'guru')) {
-      const demoData = DEMO_USERS[savedDemoKey as UserRole];
-      setCurrentUser({
-        uid: demoData.uid,
-        email: demoData.email,
-        displayName: demoData.displayName,
-        photoURL: demoData.photoURL,
-      });
-      setUserProfile(demoData);
-      setSelectedLoginRole(savedDemoKey as UserRole);
-
-      // Seed initial demo data in Firestore if not exists
-      const initDemoInFirestore = async () => {
-        try {
-          const userDocRef = doc(db, 'users', demoData.uid);
-          const snap = await getDoc(userDocRef);
-          if (!snap.exists()) {
-            await setDoc(userDocRef, demoData);
-          } else {
-            setUserProfile(snap.data() as UserProfile);
-          }
-        } catch (e) {
-          console.warn('Demo init sync:', e);
-        }
-      };
-      initDemoInFirestore();
-      setLoading(false);
-      return;
-    }
-
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       startTransition(() => {
         setCurrentUser(user);
@@ -140,8 +133,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (user) {
         setLoginError(null);
-        localStorage.removeItem('albayan_demo_user_role');
+        // Wait briefly if email registration is actively writing initial profile
+        if (isRegisteringRef.current) {
+          setLoading(false);
+          return;
+        }
+
         const userDocPath = `users/${user.uid}`;
+        const chosenRole = selectedRoleRef.current;
         try {
           const userDocRef = doc(db, 'users', user.uid);
           const snap = await getDoc(userDocRef);
@@ -150,14 +149,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const initialProfile: UserProfile = {
               uid: user.uid,
               email: user.email || '',
-              displayName: user.displayName || (selectedLoginRole === 'guru' ? 'Ustadz Pengampu' : 'Santri Aliyah'),
+              displayName:
+                user.displayName ||
+                (chosenRole === 'guru' ? 'Guru Bahasa Arab MA' : 'Siswa Madrasah Aliyah'),
               photoURL: user.photoURL || '',
-              role: selectedLoginRole,
-              kelas: 'Kelas 10 Madrasah Aliyah',
+              role: chosenRole,
+              kelas:
+                chosenRole === 'guru'
+                  ? 'Guru Pengampu Bahasa Arab MA'
+                  : 'Kelas XII Madrasah Aliyah',
               schoolName: 'Madrasah Aliyah',
-              xp: selectedLoginRole === 'guru' ? 200 : 50,
+              xp: chosenRole === 'guru' ? 200 : 50,
               streak: 1,
-              level: selectedLoginRole === 'guru' ? 'Mahir' : 'Pemula',
+              level: chosenRole === 'guru' ? 'Mahir' : 'Pemula',
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
             };
@@ -186,16 +190,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribeAuth();
-  }, [selectedLoginRole]);
+  }, []);
 
-  // Set up real-time listener for current user's profile and subcollections
+  // Real-time listeners for authenticated user's profile and subcollections
   useEffect(() => {
     if (!currentUser) return;
 
     const userDocPath = `users/${currentUser.uid}`;
     const userDocRef = doc(db, 'users', currentUser.uid);
 
-    // Profile listener
     const unsubProfile = onSnapshot(
       userDocRef,
       (docSnap) => {
@@ -210,7 +213,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
 
-    // Saved words listener
     const wordsColPath = `users/${currentUser.uid}/saved_words`;
     const unsubWords = onSnapshot(
       collection(db, 'users', currentUser.uid, 'saved_words'),
@@ -228,7 +230,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
 
-    // Progress listener
     const progressColPath = `users/${currentUser.uid}/progress`;
     const unsubProgress = onSnapshot(
       collection(db, 'users', currentUser.uid, 'progress'),
@@ -246,7 +247,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
 
-    // Quiz results listener
     const quizColPath = `users/${currentUser.uid}/quiz_results`;
     const unsubQuiz = onSnapshot(
       collection(db, 'users', currentUser.uid, 'quiz_results'),
@@ -272,66 +272,105 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [currentUser]);
 
-  // Demo / Bawaan Account login function
-  const loginWithDemoAccount = async (role: UserRole) => {
+  // Create new account (Siswa / Guru) via Firebase Email & Password
+  const registerWithEmail = async ({
+    name,
+    email,
+    password,
+    role,
+    schoolName,
+    kelas,
+  }: RegisterPayload) => {
     setLoginError(null);
-    setLoading(true);
-    const demo = DEMO_USERS[role];
+    setAuthSubmitting(true);
+    handleSetSelectedRole(role);
+    isRegisteringRef.current = true;
 
     try {
-      localStorage.setItem('albayan_demo_user_role', role);
-      setCurrentUser({
-        uid: demo.uid,
-        email: demo.email,
-        displayName: demo.displayName,
-        photoURL: demo.photoURL,
-      });
-      setSelectedLoginRole(role);
+      const cleanName = name.trim();
+      const cleanEmail = email.trim();
+      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
 
-      // Save/sync into Firestore
-      const userDocRef = doc(db, 'users', demo.uid);
-      const snap = await getDoc(userDocRef);
-      if (!snap.exists()) {
-        await setDoc(userDocRef, demo);
-        setUserProfile(demo);
-        // Seed default words and quiz for demo account
-        await setDoc(doc(db, 'users', demo.uid, 'saved_words', 'muf-ma-1'), {
-          userId: demo.uid,
-          wordId: 'muf-ma-1',
-          arabic: 'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ',
-          transliteration: 'Assalaamu \'alaikum wa rahmatullaahi wa barakaatuh',
-          meaning: 'Semoga keselamatan, rahmat Allah, dan berkah-Nya tercurah untuk kalian (Salam Pembuka)',
-          category: 'Bab 1 - Sapaan & Ungkapan',
-          savedAt: new Date().toISOString(),
-        });
-        await setDoc(doc(db, 'users', demo.uid, 'saved_words', 'muf-ma-2'), {
-          userId: demo.uid,
-          wordId: 'muf-ma-2',
-          arabic: 'بِطَاقَةٌ شَخْصِيَّةٌ',
-          transliteration: 'Bithaaqotun syakhshiyyah',
-          meaning: 'Kartu identitas siswa / Kartu pelajar (KTS)',
-          category: 'Bab 1 - Identitas Santri / Siswa',
-          savedAt: new Date().toISOString(),
-        });
-      } else {
-        setUserProfile(snap.data() as UserProfile);
+      await updateProfile(cred.user, {
+        displayName: cleanName,
+      });
+
+      const newProfile: UserProfile = {
+        uid: cred.user.uid,
+        email: cleanEmail,
+        displayName: cleanName,
+        photoURL: '',
+        role,
+        kelas:
+          kelas?.trim() ||
+          (role === 'guru' ? 'Guru Pengampu Bahasa Arab MA' : 'Kelas XII Madrasah Aliyah'),
+        schoolName: schoolName?.trim() || 'Madrasah Aliyah',
+        xp: role === 'guru' ? 200 : 50,
+        streak: 1,
+        level: role === 'guru' ? 'Mahir' : 'Pemula',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const userDocPath = `users/${cred.user.uid}`;
+      try {
+        await setDoc(doc(db, 'users', cred.user.uid), newProfile);
+        setUserProfile(newProfile);
+      } catch (fsErr) {
+        handleFirestoreError(fsErr, OperationType.CREATE, userDocPath);
       }
     } catch (err: any) {
-      console.warn('Error during demo login:', err);
-      // Fallback state
-      setUserProfile(demo);
+      console.error('Register Error:', err);
+      setLoginError(mapFirebaseAuthError(err));
     } finally {
-      setLoading(false);
+      isRegisteringRef.current = false;
+      setAuthSubmitting(false);
+    }
+  };
+
+  // Sign in existing Siswa / Guru account via Email & Password
+  const loginWithEmail = async ({ email, password, role }: EmailLoginPayload) => {
+    setLoginError(null);
+    setAuthSubmitting(true);
+    if (role) {
+      handleSetSelectedRole(role);
+    }
+
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (cred.user && role) {
+        const userDocRef = doc(db, 'users', cred.user.uid);
+        const snap = await getDoc(userDocRef);
+        if (snap.exists()) {
+          const existing = snap.data() as UserProfile;
+          if (existing.role !== role) {
+            const updated: UserProfile = {
+              ...existing,
+              role,
+              updatedAt: new Date().toISOString(),
+            };
+            await setDoc(userDocRef, updated);
+            setUserProfile(updated);
+          } else {
+            setUserProfile(existing);
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error('Email Login Error:', err);
+      setLoginError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthSubmitting(false);
     }
   };
 
   const signInWithGoogle = async (preferredRole?: UserRole) => {
     setLoginError(null);
-    const chosenRole = preferredRole || selectedLoginRole;
-    setSelectedLoginRole(chosenRole);
+    setAuthSubmitting(true);
+    const chosenRole = preferredRole || selectedRoleRef.current;
+    handleSetSelectedRole(chosenRole);
 
     try {
-      localStorage.removeItem('albayan_demo_user_role');
       const cred = await signInWithPopup(auth, googleProvider);
       if (cred.user) {
         const userDocRef = doc(db, 'users', cred.user.uid);
@@ -340,10 +379,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const newProf: UserProfile = {
             uid: cred.user.uid,
             email: cred.user.email || '',
-            displayName: cred.user.displayName || (chosenRole === 'guru' ? 'Ustadz Pengampu' : 'Santri Aliyah'),
+            displayName:
+              cred.user.displayName ||
+              (chosenRole === 'guru' ? 'Guru Bahasa Arab MA' : 'Siswa Madrasah Aliyah'),
             photoURL: cred.user.photoURL || '',
             role: chosenRole,
-            kelas: 'Kelas 10 Madrasah Aliyah',
+            kelas:
+              chosenRole === 'guru'
+                ? 'Guru Pengampu Bahasa Arab MA'
+                : 'Kelas XII Madrasah Aliyah',
             schoolName: 'Madrasah Aliyah',
             xp: chosenRole === 'guru' ? 200 : 50,
             streak: 1,
@@ -368,7 +412,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err: any) {
       console.error('Google Sign-In Error:', err);
-      setLoginError(err?.message || 'Gagal masuk dengan akun Google.');
+      setLoginError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthSubmitting(false);
     }
   };
 
@@ -383,17 +429,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       await setDoc(doc(db, 'users', currentUser.uid), updated);
       setUserProfile(updated);
-      setSelectedLoginRole(newRole);
-      if (localStorage.getItem('albayan_demo_user_role')) {
-        localStorage.setItem('albayan_demo_user_role', newRole);
-      }
+      handleSetSelectedRole(newRole);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, userDocPath);
     }
   };
 
   const logout = async () => {
-    localStorage.removeItem('albayan_demo_user_role');
     setCurrentUser(null);
     setUserProfile(null);
     try {
@@ -441,7 +483,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         arabic: word.arabic,
         transliteration: word.transliteration || '',
         meaning: word.meaning,
-        category: word.category || 'Mufrodat MA',
+        category: word.category || 'Mufrodat Haji & Umrah',
         savedAt: new Date().toISOString(),
       };
       await setDoc(doc(db, 'users', currentUser.uid, 'saved_words', word.wordId), payload);
@@ -499,7 +541,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userId: currentUser.uid,
         quizId: quiz.quizId,
         quizTitle: quiz.quizTitle,
-        category: quiz.category || 'Kuis Kelas 10 MA',
+        category: quiz.category || 'Haji & Umrah MA',
         score: quiz.score,
         totalQuestions: quiz.totalQuestions,
         percentage: quiz.percentage,
@@ -519,14 +561,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         userProfile,
         selectedLoginRole,
-        setSelectedLoginRole,
+        setSelectedLoginRole: handleSetSelectedRole,
         savedWords,
         progressList,
         quizResults,
         loading,
+        authSubmitting,
         loginError,
+        clearLoginError,
         signInWithGoogle,
-        loginWithDemoAccount,
+        registerWithEmail,
+        loginWithEmail,
         updateUserRole,
         logout,
         awardXP,

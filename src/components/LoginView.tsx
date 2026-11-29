@@ -5,44 +5,114 @@ import {
   GraduationCap,
   BookOpenCheck,
   Sparkles,
-  Zap,
   ShieldCheck,
   ArrowRight,
   BookOpen,
-  UserCheck,
+  UserPlus,
+  LogIn,
+  Mail,
+  Lock,
+  User,
+  School,
+  Eye,
+  EyeOff,
+  Loader2,
 } from 'lucide-react';
 
 export const LoginView: React.FC = () => {
   const {
     signInWithGoogle,
-    loginWithDemoAccount,
+    registerWithEmail,
+    loginWithEmail,
     loginError,
+    clearLoginError,
+    authSubmitting,
     loading,
     selectedLoginRole,
     setSelectedLoginRole,
   } = useAuth();
+
   const [activeTabRole, setActiveTabRole] = useState<UserRole>(selectedLoginRole || 'siswa');
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+
+  // Form states
+  const [fullName, setFullName] = useState<string>('');
+  const [schoolName, setSchoolName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [confirmPassword, setConfirmPassword] = useState<string>('');
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   const handleRoleSelect = (role: UserRole) => {
     setActiveTabRole(role);
     setSelectedLoginRole(role);
+    setLocalError(null);
+    clearLoginError();
+  };
+
+  const handleAuthModeChange = (mode: 'register' | 'login') => {
+    setAuthMode(mode);
+    setLocalError(null);
+    clearLoginError();
+  };
+
+  const handleSubmitForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    clearLoginError();
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setLocalError('Masukkan alamat email yang valid.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setLocalError('Kata sandi minimal terdiri dari 6 karakter.');
+      return;
+    }
+
+    if (authMode === 'register') {
+      if (fullName.trim().length < 2) {
+        setLocalError('Masukkan nama lengkap Anda (minimal 2 huruf).');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setLocalError('Konfirmasi kata sandi tidak cocok.');
+        return;
+      }
+
+      await registerWithEmail({
+        name: fullName.trim(),
+        email: trimmedEmail,
+        password,
+        role: activeTabRole,
+        schoolName: schoolName.trim() || 'Madrasah Aliyah',
+      });
+    } else {
+      await loginWithEmail({
+        email: trimmedEmail,
+        password,
+        role: activeTabRole,
+      });
+    }
   };
 
   const handleGoogleLogin = async () => {
+    setLocalError(null);
+    clearLoginError();
     await signInWithGoogle(activeTabRole);
   };
 
-  const handleDemoLogin = async (role: UserRole) => {
-    await loginWithDemoAccount(role);
-  };
+  const displayedError = localError || loginError;
+  const isBusy = loading || authSubmitting;
 
   return (
     <div className="min-h-screen bg-[#07172b] text-slate-100 flex flex-col justify-between relative overflow-hidden selection:bg-amber-500 selection:text-slate-950">
-      {/* Refined Islamic Geometric Ambient Backdrop */}
+      {/* Ambient Backdrop */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(56,189,248,0.22),transparent)] pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_90%,rgba(217,119,6,0.12),transparent_60%)] pointer-events-none" />
-      
-      {/* Decorative Golden Star Accents */}
       <div className="absolute top-0 left-0 w-72 h-72 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-80 h-80 bg-amber-600/5 rounded-full blur-3xl pointer-events-none" />
 
@@ -59,11 +129,11 @@ export const LoginView: React.FC = () => {
                   AL-BAYAN
                 </span>
                 <span className="text-amber-400 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-950/60 border border-amber-500/30">
-                  Kelas 10 MA
+                  MA XII · الحج والعمرة
                 </span>
               </div>
               <p className="text-[11px] text-sky-300/80 font-medium tracking-wide">
-                Madrasah Aliyah • Kurikulum Bahasa Arab KMA 183
+                Madrasah Aliyah Semester Gasal • Disusun oleh Diko Saputra
               </p>
             </div>
           </div>
@@ -73,8 +143,7 @@ export const LoginView: React.FC = () => {
               <span>© DikoSaputra</span>
             </div>
             <div className="hidden md:flex items-center gap-2 text-xs text-sky-200/80 border border-sky-800/60 px-3 py-1.5 rounded-full bg-sky-950/40">
-              <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
-              <span>Tahun Ajaran 2026/2027</span>
+              <span>Tahun Ajaran 2026</span>
             </div>
           </div>
         </div>
@@ -82,32 +151,28 @@ export const LoginView: React.FC = () => {
 
       {/* Main Body */}
       <main className="relative z-10 max-w-6xl mx-auto px-4 py-8 md:py-12 w-full flex-1 flex flex-col items-center justify-center">
-        
-        {/* Calligraphic Top Banner */}
+        {/* Hero Title Section (Tanpa Basmalah) */}
         <div className="text-center max-w-3xl mx-auto mb-8">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-950/70 border border-sky-400/30 text-sky-200 text-xs font-semibold mb-4 backdrop-blur-md shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Portal Edukasi Bahasa Arab Terpadu Madrasah Aliyah</span>
+            <span>Media Pembelajaran Bahasa Arab Terpadu · Buku Ajar الحَجُّ وَالْعُمْرَةُ</span>
           </div>
 
-          <h1 className="font-arabic text-4xl sm:text-5xl md:text-6xl text-amber-200 font-bold mb-3 tracking-wide drop-shadow-md">
-            بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
+            Belajar Bahasa Arab:{' '}
+            <span className="font-arabic text-amber-300 inline-block">الحَجُّ وَالْعُمْرَةُ</span>
           </h1>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight leading-snug">
-            Media Pembelajaran Bahasa Arab Kelas X Aliyah
-          </h2>
-          <p className="mt-2.5 text-slate-300 text-xs sm:text-sm max-w-2xl mx-auto leading-relaxed">
-            Menyelaraskan kurikulum Kemenag KMA 183 dengan teknologi cerdas: kosakata tematik, kaidah Nahwu-Shorof, dan percakapan santri Aliyah.
+          <p className="mt-3 text-slate-300 text-xs sm:text-sm max-w-2xl mx-auto leading-relaxed">
+            Kuasai 4 Maharah Bahasa Arab (Istima&apos;, Kalam, Qira&apos;ah, Kitabah &amp; Anwa&apos;ul Khabar) secara interaktif melalui Peta Manasik, Animasi Kisah Umrah, dan Game Edukatif.
           </p>
         </div>
 
-        {/* Dual Role Authentication Card */}
+        {/* Dual Role Registration / Sign-In Card */}
         <div className="w-full max-w-xl bg-slate-900/90 rounded-3xl border border-sky-600/30 shadow-2xl shadow-black/80 backdrop-blur-xl p-6 sm:p-8">
-          
           {/* Role Selector Tabs (Siswa vs Guru) */}
-          <div className="mb-6">
+          <div className="mb-5">
             <p className="text-xs font-semibold text-sky-200/90 mb-2.5 text-center uppercase tracking-wider">
-              Pilih Akses Masuk:
+              1. Pilih Peran Akun:
             </p>
             <div className="grid grid-cols-2 gap-3 p-1.5 bg-slate-950/70 rounded-2xl border border-sky-900/50">
               {/* Tab Siswa */}
@@ -146,92 +211,183 @@ export const LoginView: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick 1-Click Default Demo Account Login */}
-          <div className="mb-6 bg-gradient-to-br from-amber-500/10 via-sky-500/15 to-transparent p-4 rounded-2xl border border-amber-500/30">
-            <div className="flex items-center justify-between mb-2.5">
-              <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5 uppercase tracking-wide">
-                <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span>Akun Bawaan (Langsung Masuk 1-Klik)</span>
-              </span>
-              <span className="text-[10px] bg-amber-400 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">
-                Siap Pakai
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Preset Siswa Button */}
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('siswa')}
-                disabled={loading}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  activeTabRole === 'siswa'
-                    ? 'bg-sky-950/80 border-sky-400/60 shadow-md text-white'
-                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-sky-400/40'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>Akun Bawaan Siswa</span>
-                  </div>
-                  <p className="text-xs font-semibold text-white mt-1">Ahmad Fauzi</p>
-                  <p className="text-[10px] text-slate-400 font-mono">siswa.aliyah@albayan.edu</p>
-                </div>
-                <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-sky-300 font-bold">
-                  <span>Masuk sebagai Siswa</span>
-                  <ArrowRight className="w-3 h-3" />
-                </div>
-              </button>
-
-              {/* Preset Guru Button */}
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('guru')}
-                disabled={loading}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  activeTabRole === 'guru'
-                    ? 'bg-amber-950/80 border-amber-400/60 shadow-md text-white'
-                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-amber-500/40'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>Akun Bawaan Guru</span>
-                  </div>
-                  <p className="text-xs font-semibold text-white mt-1">Ustadz H. Mansyur, Lc.</p>
-                  <p className="text-[10px] text-slate-400 font-mono">guru.aliyah@albayan.edu</p>
-                </div>
-                <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-amber-300 font-bold">
-                  <span>Masuk sebagai Guru</span>
-                  <ArrowRight className="w-3 h-3" />
-                </div>
-              </button>
-            </div>
+          {/* Auth Mode Switcher: Buat Akun Baru vs Masuk Akun */}
+          <div className="flex rounded-xl bg-slate-950/70 p-1 border border-slate-800 mb-5">
+            <button
+              type="button"
+              onClick={() => handleAuthModeChange('register')}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                authMode === 'register'
+                  ? 'bg-sky-800/80 text-white border border-sky-500/40 shadow-xs'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5 text-amber-300" />
+              <span>Buat Akun Baru</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAuthModeChange('login')}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                authMode === 'login'
+                  ? 'bg-sky-800/80 text-white border border-sky-500/40 shadow-xs'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <LogIn className="w-3.5 h-3.5 text-sky-300" />
+              <span>Sudah Punya Akun</span>
+            </button>
           </div>
 
-          <div className="flex items-center gap-3 my-4">
-            <div className="flex-1 h-px bg-slate-800" />
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Atau masuk dengan</span>
-            <div className="flex-1 h-px bg-slate-800" />
-          </div>
-
-          {/* Error Message if any */}
-          {loginError && (
+          {/* Error Banner */}
+          {displayedError && (
             <div className="mb-4 p-3 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs">
-              <p className="font-bold">Kendala Masuk:</p>
-              <p className="text-[11px] mt-0.5">{loginError}</p>
+              <p className="font-bold">Perhatian:</p>
+              <p className="text-[11px] mt-0.5 leading-relaxed">{displayedError}</p>
             </div>
           )}
 
+          {/* Registration / Email Login Form */}
+          <form onSubmit={handleSubmitForm} className="space-y-3.5">
+            {authMode === 'register' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
+                    <User className="w-3 h-3 text-sky-400" />
+                    <span>Nama Lengkap {activeTabRole === 'siswa' ? 'Siswa' : 'Guru'}</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder={activeTabRole === 'siswa' ? 'cth: Ahmad Fauzi' : 'cth: Diko Saputra, M.Pd.'}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
+                    <School className="w-3 h-3 text-amber-400" />
+                    <span>Asal Madrasah (Opsional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={schoolName}
+                    onChange={(e) => setSchoolName(e.target.value)}
+                    placeholder="cth: MAN 1 Model"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
+                <Mail className="w-3 h-3 text-sky-400" />
+                <span>Alamat Email</span>
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={activeTabRole === 'siswa' ? 'siswa@madrasah.sch.id' : 'guru@madrasah.sch.id'}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30"
+              />
+            </div>
+
+            <div className={authMode === 'register' ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : ''}>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
+                  <Lock className="w-3 h-3 text-sky-400" />
+                  <span>Kata Sandi (min. 6 karakter)</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                    aria-label="Tampilkan atau sembunyikan kata sandi"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              {authMode === 'register' && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
+                    <Lock className="w-3 h-3 text-amber-400" />
+                    <span>Ulangi Kata Sandi</span>
+                  </label>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ketik ulang kata sandi"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30"
+                  />
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isBusy}
+              className={`w-full py-3.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 shadow-lg ${
+                activeTabRole === 'guru'
+                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-amber-500/20'
+                  : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-900/40'
+              }`}
+            >
+              {isBusy ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memproses Akun...</span>
+                </>
+              ) : authMode === 'register' ? (
+                <>
+                  <UserPlus className="w-4 h-4" />
+                  <span>Buat Akun {activeTabRole === 'siswa' ? 'Siswa' : 'Guru'} Baru</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-4 h-4" />
+                  <span>Masuk sebagai {activeTabRole === 'siswa' ? 'Siswa' : 'Guru'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="flex items-center gap-3 my-5">
+            <div className="flex-1 h-px bg-slate-800" />
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              Atau dengan Akun Google
+            </span>
+            <div className="flex-1 h-px bg-slate-800" />
+          </div>
+
           {/* Google Sign-in Button */}
           <button
+            type="button"
             onClick={handleGoogleLogin}
-            disabled={loading}
+            disabled={isBusy}
             className="w-full py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-3 bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 shadow-md hover:shadow-xl transition-all cursor-pointer disabled:opacity-50 active:scale-[0.99]"
           >
-            {/* Google Icon */}
             <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
               <path
                 fill="#4285F4"
@@ -251,64 +407,52 @@ export const LoginView: React.FC = () => {
               />
             </svg>
             <span>
-              Masuk Akun Google Pribadi ({activeTabRole === 'siswa' ? 'Siswa' : 'Guru'})
+              Masuk / Daftar dengan Google ({activeTabRole === 'siswa' ? 'Siswa' : 'Guru'})
             </span>
           </button>
 
           {/* Privacy & Firestore Note */}
           <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-center gap-2 text-[11px] text-slate-400">
             <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
-            <span>Data tersimpan per-user di Firebase Firestore aman & privat</span>
+            <span>Data tersimpan per-user di Firebase Firestore aman &amp; privat</span>
           </div>
         </div>
 
-        {/* Kurikulum Kelas 10 MA Overview Cards */}
+        {/* Kurikulum 4 Maharah الحج والعمرة Overview Cards */}
         <div className="mt-12 w-full max-w-5xl">
           <div className="flex items-center justify-between mb-4 px-1">
             <h3 className="text-xs font-bold uppercase tracking-widest text-amber-400/90 flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-amber-400" />
-              <span>Cakupan Silabus Bahasa Arab Kelas 10 Madrasah Aliyah</span>
+              <span>Cakupan 4 Maharah Buku Ajar الحَجُّ وَالْعُمْرَةُ</span>
             </h3>
-            <span className="text-[11px] text-sky-300/80">Semester Ganjil & Genap</span>
+            <span className="text-[11px] text-sky-300/80">Madrasah Aliyah Semester Gasal</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {[
               {
-                bab: 'Bab 1',
-                arab: 'التَّحِيَّاتُ وَالتَّعَارُفُ',
-                tema: 'Sapaan & Perkenalan Siswa MA',
-                tarkib: 'أَقْسَامُ الْكَلَامِ (Isim, Fi\'il, Huruf) & الضَّمَائِرُ',
+                bab: "Maharah 1 · Istima'",
+                arab: 'مَهَارَةُ الْاِسْتِمَاعِ',
+                tema: 'Menyimak Mufrodat & Kisah Umrah',
+                tarkib: 'يَعْتَمِرُ، يَطُوْفُ حَوْلَ الْكَعْبَةِ، أَشْوَاطٌ',
               },
               {
-                bab: 'Bab 2',
-                arab: 'الْأُسْرَةُ وَالْبَيْتُ',
-                tema: 'Keluarga & Tempat Tinggal',
-                tarkib: 'الضَّمَائِرُ الْمُتَّصِلَةُ & أَدَوَاتُ الاِسْتِفْهَامِ',
+                bab: 'Maharah 2 · Kalam',
+                arab: 'مَهَارَةُ الْكَلَامِ',
+                tema: 'Hiwar Salim-Jamil & Deskripsi Gambar',
+                tarkib: 'أَقْضِي الْعُطْلَةَ فِي مَكَّةَ، مَسْجِدٌ نَبَوِيٌّ',
               },
               {
-                bab: 'Bab 3',
-                arab: 'الْمَدْرَسَةُ وَمَرَافِقُهَا',
-                tema: 'Fasilitas & Civitas Madrasah',
-                tarkib: 'أَسْمَاءُ الْإِشَارَةِ & النَّعْتُ وَالْمَنْعُوْتُ',
+                bab: "Maharah 3 · Qira'ah",
+                arab: 'مَهَارَةُ الْقِرَاءَةِ',
+                tema: "Bacaan Umrah, Sa'id & Haji Zahrah",
+                tarkib: 'صَحِيْحٌ / خَطَأٌ & Peta Manasik Interaktif',
               },
               {
-                bab: 'Bab 4',
-                arab: 'الْحَيَاةُ الْيَوْمِيَّةُ',
-                tema: 'Keseharian Santri Aliyah',
-                tarkib: 'الْجُمْلَةُ الْفِعْلِيَّةُ & تَصْرِيْفُ الْأَفْعَالِ',
-              },
-              {
-                bab: 'Bab 5',
-                arab: 'الْهِوَايَةُ وَالتَّرْوِيْحُ',
-                tema: 'Hobi & Ekstrakurikuler MA',
-                tarkib: 'أَنْ النَّاصِبَةُ + الْفِعْلُ الْمُضَارِعُ',
-              },
-              {
-                bab: 'Bab 6',
-                arab: 'الطَّعَامُ وَالشَّرَابُ',
-                tema: 'Kantin & Makanan Halal Thayyib',
-                tarkib: 'الْجُمْلَةُ الاِسْمِيَّةُ (الْمُبْتَدَأُ وَالْخَبَرُ)',
+                bab: 'Maharah 4 · Kitabah',
+                arab: 'الْكِتَابَةُ وَأَنْوَاعُ الْخَبَرِ',
+                tema: 'Susun Paragraf & Jenis Khabar',
+                tarkib: 'مُفْرَدٌ، جُمْلَةٌ + ضَمِيْرٌ رَابِطٌ، شِبْهُ جُمْلَةٍ',
               },
             ].map((item, idx) => (
               <div
@@ -323,8 +467,8 @@ export const LoginView: React.FC = () => {
                   <h4 className="font-bold text-sm text-white mt-1">{item.tema}</h4>
                 </div>
                 <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-slate-400">
-                  <span className="text-sky-400 font-semibold">Tarkib: </span>
-                  {item.tarkib}
+                  <span className="text-sky-400 font-semibold">Fokus: </span>
+                  <span className="font-arabic text-slate-200">{item.tarkib}</span>
                 </div>
               </div>
             ))}
@@ -332,11 +476,11 @@ export const LoginView: React.FC = () => {
         </div>
       </main>
 
-      {/* Luxurious Islamic Footer with Copyright DikoSaputra */}
+      {/* Footer with Copyright DikoSaputra */}
       <footer className="relative z-10 border-t border-amber-500/20 bg-[#04101d]/80 backdrop-blur-md py-6 px-4 text-center text-xs text-slate-400">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="font-medium text-slate-300">
-            Al-Bayan (الْبَيَان) — Media Belajar Bahasa Arab Kelas 10 Madrasah Aliyah (KMA 183)
+            Al-Bayan (الْبَيَان) — Buku Ajar الحَجُّ وَالْعُمْرَةُ Bahasa Arab Madrasah Aliyah Semester Gasal
           </p>
           <div className="flex items-center gap-2 text-amber-300 font-bold bg-amber-500/10 border border-amber-400/30 px-3 py-1 rounded-full text-[11px]">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />

@@ -3,7 +3,8 @@ import { createServer as createViteServer } from 'vite';
 import apiApp from './api/index.ts';
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+// Always listen on port 3000 in AI Studio preview (avoids colliding with NGINX on process.env.PORT=8080)
+const PORT = Number(process.env.APP_PORT) || 3000;
 
 // Mount Express API routes
 app.use(apiApp);

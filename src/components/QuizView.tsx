@@ -38,8 +38,8 @@ export const QuizView: React.FC = () => {
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
 
   // AI Quiz Generator state
-  const [aiTopic, setAiTopic] = useState<string>('mufrodat');
-  const [aiLevel, setAiLevel] = useState<string>('pemula');
+  const [aiTopic, setAiTopic] = useState<string>("Mufrodat & Istima' الحج والعمرة (Hlm. 4-7)");
+  const [aiLevel, setAiLevel] = useState<string>('menengah');
   const [isGeneratingAiQuiz, setIsGeneratingAiQuiz] = useState<boolean>(false);
   const [genError, setGenError] = useState<string | null>(null);
 
@@ -297,10 +297,10 @@ export const QuizView: React.FC = () => {
                 <label className="text-xs font-bold text-slate-700">Topik Kuis:</label>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {[
-                    { id: 'Ta\'aruf & Aqsamul Kalam (Kelas 10 MA)', label: 'Bab 1: Ta\'aruf & Pembagian Kata' },
-                    { id: 'Usrah & Dhomir Muttashil (Kelas 10 MA)', label: 'Bab 2: Usrah & Dhomir' },
-                    { id: 'Madrasah & Na\'at Man\'ut (Kelas 10 MA)', label: 'Bab 3: Fasilitas MA & Na\'at' },
-                    { id: 'Hayat Yaumiyyah & Jumlah Fi\'liyyah', label: 'Bab 4: Keseharian Santri MA' },
+                    { id: "Mufrodat & Istima' الحج والعمرة (Hlm. 4-7)", label: "Istima' & Mufrodat Haji" },
+                    { id: "Hiwar Salim-Jamil & Manasik (Hlm. 8-12)", label: 'Hiwar Salim-Jamil & Manasik' },
+                    { id: "Pemahaman Teks Umrah & Haji Zahrah (Hlm. 13-18)", label: "Qira'ah Umrah & Haji Zahrah" },
+                    { id: "Anwa'ul Khabar & Tartibul Jumal (Hlm. 19-27)", label: "Anwa'ul Khabar & Paragraf" },
                   ].map((t) => (
                     <button
                       key={t.id}

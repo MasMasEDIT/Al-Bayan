@@ -22,7 +22,7 @@ export const TeacherPortalView: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // AI Exam Generator State for Teachers
-  const [examTopic, setExamTopic] = useState<string>('Bab 1: التحيات والتعارف');
+  const [examTopic, setExamTopic] = useState<string>("Maharah Istima' & Mufrodat الحج والعمرة (Hlm. 4-7)");
   const [examType, setExamType] = useState<string>('Penilaian Harian (PH)');
   const [examCount, setExamCount] = useState<number>(5);
   const [generatingExam, setGeneratingExam] = useState<boolean>(false);
@@ -45,7 +45,7 @@ export const TeacherPortalView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          topic: `${examTopic} - ${examType} Kelas 10 Madrasah Aliyah`,
+          topic: `${examTopic} - ${examType} Bahasa Arab MA Kelas XII (Buku Ajar الحج والعمرة)`,
           level: 'menengah',
           count: examCount,
         }),
@@ -73,13 +73,16 @@ export const TeacherPortalView: React.FC = () => {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-400/30">
               <BookOpenCheck className="w-3.5 h-3.5" />
-              <span>Portal Pendidik Bahasa Arab MA • KMA 183</span>
+              <span>Portal Pendidik • Buku Ajar الحَجُّ وَالْعُمْرَةُ (MA Semester Gasal / XII)</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Ruang Guru & Asatidz: {userProfile?.displayName || 'Ustadz Pengampu'}
+              Ruang Guru & Asatidz: {userProfile?.displayName || 'Diko Saputra, M.Pd.'}
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Panduan perangkat ajar, silabus Capaian Pembelajaran (CP), rencana alokasi jam pelajaran, serta generator instrumen evaluasi otomatis untuk siswa Kelas 10 Madrasah Aliyah.
+              Perangkat ajar lengkap 4 Maharah (Istima&apos;, Kalam, Qira&apos;ah, Kitabah &amp; Anwa&apos;ul Khabar), Kompetensi Dasar &amp; Indikator Pencapaian, serta generator evaluasi AI untuk siswa Madrasah Aliyah.
+            </p>
+            <p className="text-[11px] text-sky-300/90">
+              Rujukan: <em>Arabiyyah Baina Yadaik Jilid 1</em> &amp; <em>Buku Bahasa Arab MA Kelas XI KSKK 2020</em> · Pembimbing: Prof. Dr. Moh. Ainin, M.Pd. · Penyusun: Diko Saputra (Malang, 13 Mei 2026)
             </p>
           </div>
 
@@ -101,9 +104,9 @@ export const TeacherPortalView: React.FC = () => {
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <ScrollText className="w-4 h-4 text-sky-700" />
-            <span>Alur Tujuan Pembelajaran & Silabus per Bab (KMA 183)</span>
+            <span>Silabus 4 Maharah · الحَجُّ وَالْعُمْرَةُ (Buku Ajar PBAO)</span>
           </h2>
-          <span className="text-xs text-slate-500">Kelas X Madrasah Aliyah</span>
+          <span className="text-xs text-slate-500">Kelas XII Madrasah Aliyah</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -121,7 +124,7 @@ export const TeacherPortalView: React.FC = () => {
               >
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className={`font-bold ${isSelected ? 'text-amber-300' : 'text-sky-700'}`}>
-                    Bab {s.bab}
+                    Maharah {s.bab}
                   </span>
                   <span className="font-arabic font-bold text-sm">{s.temaArab}</span>
                 </div>
@@ -139,7 +142,7 @@ export const TeacherPortalView: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <span className="text-[11px] font-bold text-sky-800 uppercase tracking-wider bg-sky-50 px-2.5 py-1 rounded-md">
-              Rencana Perangkat Ajar Bab {activeSilabus.bab}
+              {activeSilabus.maharah}
             </span>
             <h3 className="text-xl font-bold text-slate-900 mt-2">
               {activeSilabus.tema}
@@ -152,7 +155,7 @@ export const TeacherPortalView: React.FC = () => {
 
           <button
             onClick={() => handleCopyText(
-              `Perangkat Ajar Bahasa Arab Kelas 10 MA\nTema: ${activeSilabus.tema}\nTarkib: ${activeSilabus.tarkib}\nAlokasi: ${activeSilabus.alokasiWaktu}\nCapaian Pembelajaran:\n${activeSilabus.capaianPembelajaran.map((c, i) => `${i+1}. ${c}`).join('\n')}\nPanduan: ${activeSilabus.panduanAktivitas}`,
+              `Perangkat Ajar Bahasa Arab MA (الحج والعمرة)\n${activeSilabus.maharah}\nTema: ${activeSilabus.tema}\nTarkib: ${activeSilabus.tarkib}\nAlokasi: ${activeSilabus.alokasiWaktu}\nKompetensi Dasar:\n${activeSilabus.kompetensiDasar.map((c, i) => `${i+1}. ${c}`).join('\n')}\nIndikator:\n${activeSilabus.indikator.map((ind, i) => `${i+1}. ${ind}`).join('\n')}\nPanduan: ${activeSilabus.panduanAktivitas}`,
               `silabus-${activeSilabus.bab}`
             )}
             className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer self-start sm:self-auto"
@@ -173,39 +176,58 @@ export const TeacherPortalView: React.FC = () => {
 
         {/* Content Breakdown Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Capaian Pembelajaran */}
-          <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/80 space-y-3">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-sky-600" />
-              <span>Capaian Pembelajaran (CP) & Indikator</span>
-            </h4>
-            <ul className="space-y-2 text-xs text-slate-700">
-              {activeSilabus.capaianPembelajaran.map((cp, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="w-4 h-4 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                    {idx + 1}
-                  </span>
-                  <span className="leading-relaxed">{cp}</span>
-                </li>
-              ))}
-            </ul>
+          {/* Kompetensi Dasar & Indikator */}
+          <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/80 space-y-4">
+            <div>
+              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2.5">
+                <Layers className="w-4 h-4 text-sky-600" />
+                <span>Kompetensi Dasar (KD)</span>
+              </h4>
+              <ul className="space-y-2 text-xs text-slate-700">
+                {activeSilabus.kompetensiDasar.map((kd, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="w-4 h-4 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{kd}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-amber-800 flex items-center gap-1.5 mb-2.5">
+                <FileText className="w-4 h-4 text-amber-600" />
+                <span>Indikator Pencapaian</span>
+              </h4>
+              <ul className="space-y-2 text-xs text-slate-700">
+                {activeSilabus.indikator.map((ind, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="w-4 h-4 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{ind}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
           {/* Materi Pokok & Kaidah Tarkib */}
           <div className="bg-sky-50/40 rounded-2xl p-5 border border-sky-100 space-y-3">
             <h4 className="font-bold text-xs uppercase tracking-wider text-sky-900 flex items-center gap-1.5">
               <Compass className="w-4 h-4 text-sky-700" />
-              <span>Fokus Kaidah & Materi Pokok</span>
+              <span>Fokus Kaidah &amp; Materi Pokok</span>
             </h4>
             <div className="space-y-2 text-xs">
               <div>
-                <p className="font-semibold text-slate-500 text-[11px]">Kaidah Tarkib / Nahwu:</p>
-                <p className="font-bold text-sky-950 font-arabic text-sm mt-0.5">
+                <p className="font-semibold text-slate-500 text-[11px]">Fokus Kosakata &amp; Qawa&apos;id:</p>
+                <p className="font-bold text-sky-950 font-arabic text-base mt-0.5 leading-relaxed">
                   {activeSilabus.tarkib}
                 </p>
               </div>
               <div className="pt-2 border-t border-sky-100">
-                <p className="font-semibold text-slate-500 text-[11px]">Materi Kosakata & Teks:</p>
+                <p className="font-semibold text-slate-500 text-[11px]">Rincian Halaman Buku Ajar:</p>
                 <p className="text-slate-800 leading-relaxed mt-0.5">
                   {activeSilabus.materiPokok}
                 </p>
@@ -218,7 +240,7 @@ export const TeacherPortalView: React.FC = () => {
         <div className="p-5 rounded-2xl bg-amber-50/60 border border-amber-200/80">
           <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900 flex items-center gap-1.5 mb-2">
             <FileText className="w-4 h-4 text-amber-700" />
-            <span>Rekomendasi Aktivitas Kelas & Penguatan 4 Kemahiran Bahasa</span>
+            <span>Rekomendasi Aktivitas Kelas &amp; Penguatan Kemahiran Bahasa</span>
           </h4>
           <p className="text-xs text-amber-950 leading-relaxed font-medium">
             {activeSilabus.panduanAktivitas}
@@ -234,10 +256,10 @@ export const TeacherPortalView: React.FC = () => {
           </div>
           <div>
             <h3 className="font-bold text-lg text-white">
-              Generator Bank Soal & Ujian Otomatis (Gemini AI)
+              Generator Bank Soal &amp; Ujian Otomatis (Gemini AI)
             </h3>
             <p className="text-xs text-slate-300">
-              Rancang butir soal Penilaian Harian (PH), PTS, atau PAS Kelas 10 MA secara instan dilengkapi kunci jawaban dan pembahasan.
+              Rancang butir soal Penilaian Harian (PH), PTS, atau PAS materi الحَجُّ وَالْعُمْرَةُ Kelas XII MA secara instan lengkap dengan kunci jawaban.
             </p>
           </div>
         </div>
@@ -245,16 +267,16 @@ export const TeacherPortalView: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           {/* Topic Select */}
           <div className="space-y-1.5">
-            <label className="font-bold text-sky-200">Pilih Materi Soal:</label>
+            <label className="font-bold text-sky-200">Pilih Maharah / Materi Soal:</label>
             <select
               value={examTopic}
               onChange={(e) => setExamTopic(e.target.value)}
               className="w-full p-2.5 rounded-xl bg-slate-900 border border-sky-700/50 text-white focus:outline-none focus:border-amber-400"
             >
-              <option value="Bab 1: التحيات والتعارف (Sapaan, Perkenalan & Isim-Fi'il-Huruf)">Bab 1: Ta'aruf & Pembagian Kata</option>
-              <option value="Bab 2: الأسرة والبيت (Keluarga & Dhomir Muttashil)">Bab 2: Usrah & Dhomir</option>
-              <option value="Bab 3: المدرسة ومرافقها (Fasilitas & Na'at Man'ut)">Bab 3: Fasilitas Madrasah & Na'at</option>
-              <option value="Bab 4: الحياة اليومية (Jumlah Fi'liyyah & Keseharian Santri)">Bab 4: Keseharian Santri & Jumlah Fi'liyyah</option>
+              <option value="Maharah Istima' & Mufrodat الحج والعمرة (Hlm. 4-7)">Maharah Istima&apos; &amp; Mufrodat Haji Umrah</option>
+              <option value="Maharah Kalam: Hiwar Salim-Jamil & Manasik (Hlm. 8-12)">Maharah Kalam: Hiwar &amp; Gambar Manasik</option>
+              <option value="Maharah Qira'ah: Teks Umrah Keluarga, Sa'id & Haji Zahrah (Hlm. 13-18)">Maharah Qira&apos;ah: Teks Bacaan &amp; Koreksi Fakta</option>
+              <option value="Maharah Kitabah & Qawa'id: Anwa'ul Khabar & Tartibul Jumal (Hlm. 19-27)">Maharah Kitabah &amp; Anwa&apos;ul Khabar</option>
             </select>
           </div>
 

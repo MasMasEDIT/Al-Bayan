@@ -23,14 +23,14 @@ export const TutorChatView: React.FC = () => {
       sender: 'tutor',
       text: `السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ!
 
-Ahlan wa Sahlan! Saya **Ustadz Al-Bayan**, tutor belajar bahasa Arab interaktif Anda. 
-Ada yang ingin ditanyakan seputar:
-1. **Mufrodat** (Kosakata dan artinya)
-2. **Kaidah Nahwu & Shorof** (Tata bahasa dan harakat)
-3. **Maharah Kalam** (Percakapan sehari-hari)
-4. **Terjemahan atau contoh kalimat**
+Ahlan wa Sahlan! Saya **Ustadz Al-Bayan**, pendamping belajar Bahasa Arab Madrasah Aliyah (Materi **الحَجُّ وَالْعُمْرَةُ** oleh Diko Saputra).
+Tanyakan apa saja seputar:
+1. **Mufrodat Haji & Umrah** (Istima', Kalam, Qira'ah, Kitabah)
+2. **Anwa'ul Khabar & Dhamir Rabith** (Mufrad, Jumlah Ismiyyah/Fi'liyyah, Syibhul Jumlah)
+3. **Tartibul Jumal & I'rab** (Menyusun paragraf & kalimat berbahasa Arab)
+4. **Praktik Hiwar Salim & Jamil serta Manasik**
 
-Silakan tulis pertanyaan Anda di bawah ini!`,
+Silakan tulis pertanyaanmu di bawah ini!`,
     },
   ]);
   const [inputText, setInputText] = useState<string>('');
@@ -38,10 +38,10 @@ Silakan tulis pertanyaan Anda di bawah ini!`,
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const samplePrompts = [
-    'Jelaskan perbedaan Isim, Fi\'il, dan Huruf beserta contohnya',
-    'Bagaimana cara menanyakan kabar dalam bahasa Arab untuk wanita?',
-    'Buatkan contoh kalimat Jumlah Ismiyyah dan Jumlah Fi\'liyyah',
-    'Apa arti dari "طَلَبُ الْعِلْمِ فَرِيْضَةٌ" dan bagaimana I\'rab-nya?',
+    "Jelaskan 4 jenis Anwa'ul Khabar lengkap dengan contoh tema Haji & Umrah!",
+    'Apa fungsi Dhamir Rabith pada Khabar Jumlah Ismiyyah seperti الْحَجُّ دُرُوْسُهُ كَثِيْرَةٌ?',
+    'Buat contoh kalimat dengan kata طَوَافٌ، مِنَى، الْمَسْجِدُ، السَّعْيُ',
+    'Apa perbedaan rukun Umrah dan Haji menurut teks bacaan di buku ajar?',
   ];
 
   const scrollToBottom = () => {

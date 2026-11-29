@@ -6,11 +6,11 @@ export interface UserProfile {
   displayName: string;
   photoURL?: string;
   role: UserRole;
-  kelas?: string; // default: 'Kelas 10 Madrasah Aliyah'
+  kelas?: string;
   schoolName?: string;
   xp: number;
   streak: number;
-  level: string; // 'Pemula' | 'Menengah' | 'Mahir'
+  level: string;
   updatedAt?: string;
   createdAt: string;
 }
@@ -56,7 +56,7 @@ export interface GameScore {
 
 export interface MufrodatItem {
   id: string;
-  chapter: string; // e.g. "Bab 1: التحيات والتعارف"
+  chapter: string;
   category: string;
   arabic: string;
   transliteration: string;
@@ -65,8 +65,8 @@ export interface MufrodatItem {
   exampleArabic?: string;
   exampleTrans?: string;
   exampleMeaning?: string;
-  mnemonicTip?: string; // Trik jembatan keledai untuk hafalan cepat santri
-  mood?: 'gaul' | 'dasar' | 'keseharian' | 'akademik';
+  mnemonicTip?: string;
+  mood?: 'ibadah' | 'lokasi' | 'aktivitas' | 'perasaan';
 }
 
 export interface QawaidItem {
@@ -123,17 +123,59 @@ export interface HiwarItem {
   dialogues: HiwarDialogue[];
 }
 
+export interface QiraahPassageItem {
+  id: string;
+  maharah: string;
+  title: string;
+  arabicTitle: string;
+  subtitle: string;
+  sentences: {
+    arabic: string;
+    transliteration: string;
+    indonesian: string;
+  }[];
+  comprehensionQuestions: {
+    questionArabic: string;
+    questionIndo: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  }[];
+  trueFalseQuestions?: {
+    statementArabic: string;
+    statementIndo: string;
+    isTrue: boolean;
+    correctionArabic: string;
+    correctionIndo: string;
+  }[];
+}
+
+export interface ManasikStepItem {
+  id: string;
+  stepNumber: number;
+  title: string;
+  arabicTitle: string;
+  location: string;
+  arabicPhrase: string;
+  transliteration: string;
+  meaning: string;
+  funFact: string;
+  type: 'umrah' | 'haji' | 'keduanya';
+}
+
 export interface VideoLessonItem {
   id: string;
   bab: number;
+  maharah: string;
   title: string;
   arabicTitle: string;
   description: string;
   duration: string;
-  videoUrl: string; // YouTube embed URL
+  sceneTheme: 'flight-umrah' | 'salim-jamil' | 'manasik-haji' | 'shalih-qawaid';
   thumbnailDesc: string;
   keyPoints: string[];
   transcript: {
+    speaker?: string;
     arabic: string;
     transliteration: string;
     indonesian: string;
@@ -170,11 +212,13 @@ export interface ChatMessage {
 
 export interface TeacherSilabusItem {
   bab: number;
+  maharah: string;
   tema: string;
   temaArab: string;
   tarkib: string;
   alokasiWaktu: string;
-  capaianPembelajaran: string[];
+  kompetensiDasar: string[];
+  indikator: string[];
   materiPokok: string;
   panduanAktivitas: string;
 }

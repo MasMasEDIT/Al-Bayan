@@ -16,6 +16,7 @@ import {
   RotateCw,
   Gamepad2,
   Film,
+  BookOpenText,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -31,16 +32,17 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard },
     { id: 'games', label: 'Game Seru (XP)', icon: Gamepad2 },
     { id: 'videos', label: 'Video Animasi', icon: Film },
-    { id: 'mufrodat', label: 'Mufrodat MA', icon: BookOpen },
-    { id: 'qawaid', label: 'Qawa\'id MA', icon: Compass },
-    { id: 'hiwar', label: 'Hiwar Santri', icon: MessageSquare },
-    { id: 'irab', label: 'Bedah I\'rab AI', icon: Sparkles },
+    { id: 'mufrodat', label: 'Mufrodat Haji', icon: BookOpen },
+    { id: 'hiwar', label: 'Hiwar & Gambar', icon: MessageSquare },
+    { id: 'qiraah', label: "Qira'ah & Manasik", icon: BookOpenText },
+    { id: 'qawaid', label: "Qawa'id Khabar", icon: Compass },
+    { id: 'irab', label: "Bedah I'rab AI", icon: Sparkles },
     { id: 'quiz', label: 'Ujian & Kuis', icon: Award },
     { id: 'tutor', label: 'Tutor Ustadz AI', icon: BotMessageSquare },
     { id: 'saved', label: 'Kamus Saya', icon: Bookmark },
     // If teacher, show Portal Guru
     ...(isGuru
-      ? [{ id: 'teacher', label: 'Portal Guru (KMA 183)', icon: BookOpenCheck }]
+      ? [{ id: 'teacher', label: 'Portal Guru (Silabus)', icon: BookOpenCheck }]
       : []),
   ];
 
@@ -76,11 +78,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                   الْبَيَان
                 </span>
                 <span className="hidden sm:inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-sky-950/90 text-sky-200 border border-sky-400/30">
-                  Kelas 10 MA
+                  MA XII · الحج والعمرة
                 </span>
               </div>
               <p className="text-[10px] sm:text-[11px] text-sky-300/80 font-medium">
-                Media Belajar Bahasa Arab Madrasah Aliyah
+                Buku Ajar Bahasa Arab Madrasah Aliyah Semester Gasal
               </p>
             </div>
           </div>

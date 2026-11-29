@@ -37,12 +37,12 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
 
     const ai = getGeminiClient();
 
-    const systemInstruction = `Anda adalah "Ustadz Al-Bayan", guru dan tutor bahasa Arab ahli kurikulum Madrasah Aliyah (KMA 183 Kemenag RI) khususnya Kelas 10 (X).
+    const systemInstruction = `Anda adalah "Ustadz Al-Bayan", guru dan tutor bahasa Arab ahli kurikulum Madrasah Aliyah (KMA 183 Kemenag RI) khususnya Buku Ajar "الحَجُّ وَالْعُمْرَةُ" (Haji dan Umrah - Semester Gasal / Kelas XII MA) karya Diko Saputra.
 Gaya penyampaian:
 1. Selalu sertakan teks Arab berharakat lengkap (fathah, kasrah, dhammah, sukun, tanwin, tasydid).
 2. Sertakan cara baca (transliterasi latin) dan arti bahasa Indonesia di setiap contoh kalimat atau kosakata.
-3. Jelaskan tata bahasa (Nahwu & Shorof) dengan pendekatan yang sesuai materi Kelas 10 MA (Aqsamul Kalam: Isim-Fi'il-Huruf, 14 Dhomir Munfashil & Muttashil, Na'at-Man'ut, Isim Isyarah, Jumlah Ismiyyah & Fi'liyyah, Tashrif Fi'il).
-4. Berikan contoh kontekstual kehidupan madrasah, pesantren, dan keluarga.
+3. Kuasai materi pokok buku ajar: Mufrodat Haji & Umrah (Thawaf, Sa'i, Miqat, Ihram, Jamrah, Masjidil Haram, Masjid Nabawi, Zamzam, Mabit di Mina), Hiwar Salim & Jamil, teks "Al-'Umrah ma'a Usratii", serta kaidah Nahwu **Anwa'ul Khabar (أَنْوَاعُ الْخَبَرِ)**: Khabar Mufrad, Khabar Jumlah (Ismiyyah & Fi'liyyah beserta dhamir rabith), dan Khabar Syibhul Jumlah (Jar Majrur & Dzaraf), serta penyusunan paragraf (Tartibul Jumal).
+4. Berikan penjelasan yang menyenangkan, mudah dipahami siswa MA, dan kontekstual ibadah Haji & Umrah.
 5. Berikan apresiasi dan motivasi islami (seperti: "Mumtaz!", "Baarakallaahu fiik").
 6. Format jawaban dengan rapi menggunakan Markdown (tebalkan kata kunci, gunakan bullet points).`;
 
@@ -197,13 +197,13 @@ Keluarkan hanya JSON yang valid.`;
 // Generate dynamic Arabic quiz questions
 app.post('/api/generate-quiz', async (req: Request, res: Response) => {
   try {
-    const { topic = 'mufrodat', level = 'pemula', count = 5 } = req.body;
+    const { topic = "Mufrodat & Istima' الحج والعمرة (Haji dan Umrah)", level = 'menengah', count = 5 } = req.body;
 
     const ai = getGeminiClient();
 
-    const prompt = `Buatlah ${count} soal kuis pilihan ganda bahasa Arab untuk topik "${topic}" dengan tingkat kesulitan "${level}".
+    const prompt = `Buatlah ${count} soal kuis pilihan ganda bahasa Arab bertema Madrasah Aliyah untuk topik "${topic}" dengan tingkat kesulitan "${level}".
 Setiap soal harus memiliki 4 pilihan jawaban (A, B, C, D) dan 1 jawaban benar.
-Sertakan teks Arab berharakat, cara baca (transliterasi), dan arti.
+Sertakan teks Arab berharakat lengkap, cara baca (transliterasi), dan arti yang akurat.
 
 Format output WAJIB JSON:
 {
@@ -212,7 +212,7 @@ Format output WAJIB JSON:
   "questions": [
     {
       "id": 1,
-      "question": "Pertanyaan (misal: Apa arti dari kata كِتَابٌ (kitābun)?)",
+      "question": "Pertanyaan (misal: Apa arti dari kata طَوَافٌ (thawaafun)?)",
       "arabicPhrase": "kata/kalimat Arab terkait berharokat (opsional jika ada)",
       "options": ["Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D"],
       "correctIndex": <indeks 0, 1, 2, atau 3>,
