@@ -74,15 +74,10 @@ export const MufrodatView: React.FC = () => {
   };
 
   const handleCustomAudio = (text: string, rate: number = 1.0) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ar-SA';
-      utterance.rate = rate;
-      window.speechSynthesis.speak(utterance);
-    } else {
-      speakArabic(text);
-    }
+    speakArabic(text, {
+      speed: rate < 0.8 ? 'very-slow' : 'slow',
+      playbackRate: rate < 0.8 ? 0.85 : 0.95,
+    });
   };
 
   const handleNextCard = () => {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { MUFRODAT_DATA } from '../data/learningData';
+import { speakArabic } from '../lib/audio';
 import {
   Gamepad2,
   Trophy,
@@ -272,13 +273,7 @@ export const GamesView: React.FC = () => {
   const [rangkaiDone, setRangkaiDone] = useState<boolean>(false);
 
   const handlePronounce = (text: string) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ar-SA';
-      utterance.rate = 0.85;
-      window.speechSynthesis.speak(utterance);
-    }
+    speakArabic(text, { speed: 'slow' });
   };
 
   // ---------------- GAME 1 LOGIC ----------------

@@ -372,5 +372,82 @@ Sertakan teks Arab berharakat lengkap, cara baca (transliterasi), dan penjelasan
   }
 });
 
+// In-memory cache for generated Arabic TTS WAV audio (avoids redundant API calls on replay)
+const ttsAudioCache = new Map<string, string>();
+const TTS_CACHE_LIMIT = 150;
+
+// Native Arabic Text-to-Speech endpoint (slow, clear pedagogical Fusha intonation)
+app.post('/api/tts', async (req: Request, res: Response) => {
+  try {
+    const { text, speed = 'slow' } = req.body;
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      res.status(400).json({ error: 'Teks Arab wajib diisi untuk audio.' });
+      return;
+    }
+
+    const cleanText = text.trim().slice(0, 700);
+    const cacheKey = `${speed}::${cleanText}`;
+    const cached = ttsAudioCache.get(cacheKey);
+    if (cached) {
+      res.json({ audioBase64: cached, mimeType: 'audio/wav', cached: true });
+      return;
+    }
+
+    const ai = getGeminiClient();
+
+    const stylePrompt =
+      speed === 'very-slow'
+        ? 'Native Arabic teacher speaking Modern Standard Arabic (Fusha) very slowly, deliberately, and gently, enunciating every short vowel (harakat) and consonant clearly with clear pauses between words for beginner students.'
+        : speed === 'normal'
+        ? 'Native Arabic speaker speaking Modern Standard Arabic (Fusha) clearly, warmly, and naturally with accurate harakat articulation.'
+        : 'Native Arabic teacher (Ustadz) speaking Modern Standard Arabic (Fusha) at a calm, unhurried, slow educational pace with warm intonation, crisp makharijul huruf, and clear pauses so Madrasah Aliyah students can follow easily.';
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash-lite-tts',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: cleanText,
+              speechMetadata: {
+                style: stylePrompt,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: 'Charon' },
+          },
+        },
+      },
+    });
+
+    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!base64Audio) {
+      throw new Error('Audio penutur tidak berhasil dihasilkan oleh layanan TTS.');
+    }
+
+    if (ttsAudioCache.size >= TTS_CACHE_LIMIT) {
+      const oldestKey = ttsAudioCache.keys().next().value;
+      if (oldestKey) ttsAudioCache.delete(oldestKey);
+    }
+    ttsAudioCache.set(cacheKey, base64Audio);
+
+    res.json({ audioBase64: base64Audio, mimeType: 'audio/wav', cached: false });
+  } catch (error: any) {
+    console.error('Error in /api/tts:', error);
+    const formatted = formatGeminiError(error, 'Gagal menghasilkan audio penutur Arab.');
+    res.status(formatted.status).json({
+      error: formatted.error,
+      details: formatted.details,
+    });
+  }
+});
+
 // Export default app (Vercel serverless format, without app.listen)
 export default app;

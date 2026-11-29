@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { VIDEO_LESSONS_DATA } from '../data/learningData';
 import { VideoLessonItem } from '../types';
+import { speakArabic, stopArabicAudio } from '../lib/audio';
 import {
   Play,
   Pause,
@@ -187,13 +188,7 @@ export const VideoLearningView: React.FC = () => {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const handlePronounce = (text: string) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ar-SA';
-      utterance.rate = 0.85;
-      window.speechSynthesis.speak(utterance);
-    }
+    speakArabic(text, { speed: 'slow' });
   };
 
   // Auto-advance animated scenes when playing
@@ -217,18 +212,19 @@ export const VideoLearningView: React.FC = () => {
           if (nextLine) handlePronounce(nextLine.arabic);
           return next;
         });
-      }, 5200);
+      }, 6800);
+    } else {
+      stopArabicAudio();
     }
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      stopArabicAudio();
     };
   }, [isPlaying, selectedVideo]);
 
   const handleSelectVideo = (item: VideoLessonItem) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopArabicAudio();
     setIsPlaying(false);
     setCurrentSceneIdx(0);
     setSelectedVideo(item);
