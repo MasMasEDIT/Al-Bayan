@@ -228,7 +228,7 @@ const LETTER_CONNECT_PUZZLES = [
 ];
 
 export const GamesView: React.FC = () => {
-  const { awardXP } = useAuth();
+  const { awardXP, markSessionActivity } = useAuth();
   const [activeGame, setActiveGame] = useState<'tebak' | 'susun' | 'sortir' | 'rangkai'>('tebak');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
@@ -334,6 +334,7 @@ export const GamesView: React.FC = () => {
 
   const handleTebakAnswer = (selectedMeaning: string) => {
     if (!tebakIsRunning || !tebakCurrentQ) return;
+    void markSessionActivity('p1', 's3');
 
     if (selectedMeaning === tebakCurrentQ.correctMeaning) {
       playTone('correct', soundEnabled);
@@ -364,6 +365,7 @@ export const GamesView: React.FC = () => {
   };
 
   const checkShalihOrder = () => {
+    void markSessionActivity('p3', 's3');
     const isOk = shalihItems.every((item, idx) => item.id === SHALIH_CORRECT_ORDER[idx]);
     if (isOk) {
       playTone('win', soundEnabled);
@@ -402,6 +404,7 @@ export const GamesView: React.FC = () => {
   };
 
   const checkScrambleSentence = () => {
+    void markSessionActivity('p3', 's3');
     const isCorrect =
       selectedTokens.length === currentScramble.correctTokens.length &&
       selectedTokens.every((token, idx) => token === currentScramble.correctTokens[idx]);
@@ -427,6 +430,7 @@ export const GamesView: React.FC = () => {
 
   const handleSortChoice = (choice: 'Khabar Mufrad' | 'Khabar Jumlah' | 'Syibhul Jumlah') => {
     if (sortGameOver || !currentSortItem) return;
+    void markSessionActivity('p4', 's3');
 
     if (choice === currentSortItem.type) {
       playTone('correct', soundEnabled);
@@ -455,6 +459,7 @@ export const GamesView: React.FC = () => {
 
   const handleRangkaiPick = (opt: string) => {
     if (rangkaiSelected !== null) return;
+    void markSessionActivity('p4', 's3');
     setRangkaiSelected(opt);
     if (opt === currentPuzzle.correct) {
       playTone('correct', soundEnabled);

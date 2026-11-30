@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 
 export const QiraahView: React.FC = () => {
-  const { awardXP, recordLessonProgress, saveWordToFirestore, savedWords, progressList } = useAuth();
+  const { awardXP, recordLessonProgress, saveWordToFirestore, savedWords, progressList, markSessionActivity } = useAuth();
   const [activeMode, setActiveMode] = useState<'manasik' | 'bacaan'>('bacaan');
 
   // Manasik Adventure Map state
@@ -51,6 +51,7 @@ export const QiraahView: React.FC = () => {
 
   const handleSelectStep = async (idx: number) => {
     setSelectedStepIdx(idx);
+    void markSessionActivity('p3', 's2');
     const stepId = MANASIK_STEPS[idx].id;
     if (!visitedSteps.includes(stepId)) {
       const updated = [...visitedSteps, stepId];
@@ -90,11 +91,13 @@ export const QiraahView: React.FC = () => {
   };
 
   const handlePlayAllSentences = () => {
+    void markSessionActivity('p3', 's2');
     const fullText = currentPassage.sentences.map((s) => s.arabic).join(' ');
     speakArabic(fullText);
   };
 
   const handleSubmitComprehension = async () => {
+    void markSessionActivity('p3', 's2');
     setCompSubmitted(true);
     let correct = 0;
     currentPassage.comprehensionQuestions.forEach((q, idx) => {
@@ -114,6 +117,7 @@ export const QiraahView: React.FC = () => {
 
   const handleSubmitTrueFalse = async () => {
     if (!currentPassage.trueFalseQuestions) return;
+    void markSessionActivity('p3', 's2');
     setTfSubmitted(true);
     let correct = 0;
     currentPassage.trueFalseQuestions.forEach((tf, idx) => {
@@ -244,7 +248,10 @@ export const QiraahView: React.FC = () => {
                 </div>
 
                 <button
-                  onClick={() => speakArabic(currentStep.arabicPhrase)}
+                  onClick={() => {
+                    speakArabic(currentStep.arabicPhrase);
+                    void markSessionActivity('p3', 's2');
+                  }}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition-colors"
                 >
                   <Volume2 className="w-4 h-4" />
@@ -419,7 +426,10 @@ export const QiraahView: React.FC = () => {
                               {idx + 1}
                             </span>
                             <button
-                              onClick={() => speakArabic(s.arabic)}
+                              onClick={() => {
+                                speakArabic(s.arabic);
+                                void markSessionActivity('p3', 's2');
+                              }}
                               className="p-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
                               title="Dengarkan Kalimat"
                             >

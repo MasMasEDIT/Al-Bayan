@@ -35,7 +35,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: 'Presensi & Apersepsi Bunyi Mufrodat',
         duration: '15 Menit',
         studentInstruction:
-          'Klik tombol "Catat Kehadiran Pertemuan 1", lalu dengarkan kutipan kalimat Arab di bawah dengan saksama.',
+          'Dengarkan kutipan kalimat Arab di bawah dengan saksama — kehadiran Pertemuan 1 akan tercatat otomatis saat menyimak atau melanjutkan langkah.',
         teacherInstruction:
           'Buka Mode Presentasi Slide 1–2 di proyektor, cek kehadiran murid via rekap Kode Kelas, dan putar audio talbiyah umrah bersama-sama.',
       },
@@ -72,7 +72,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: 'Kuis Evaluasi Pertemuan 1 & Penutup',
         duration: '20 Menit',
         studentInstruction:
-          'Kerjakan 5 soal evaluasi Pertemuan 1 di bawah hingga selesai agar nilai otomatis masuk ke rekap guru, lalu tandai pertemuan tuntas.',
+          'Kerjakan 5 soal evaluasi Pertemuan 1 di bawah hingga selesai; nilai dan status tuntas akan tercatat otomatis ke progres Anda dan rekap kelas guru.',
         teacherInstruction:
           'Arahkan seluruh murid mengerjakan Evaluasi Pertemuan 1 serentak dan pantau skor mereka langsung di Portal Guru.',
       },
@@ -251,7 +251,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: 'Presensi & Pemanasan Tanya-Jawab Liburan',
         duration: '15 Menit',
         studentInstruction:
-          'Catat kehadiran Pertemuan 2 dan simak pertanyaan pembuka "مَتَى الْعُطْلَةُ؟ وَأَيْنَ تَقْضِي الْعُطْلَةَ؟".',
+          'Simak pertanyaan pembuka "مَتَى الْعُطْلَةُ؟ وَأَيْنَ تَقْضِي الْعُطْلَةَ؟" — kehadiran Pertemuan 2 tercatat otomatis.',
         teacherInstruction:
           'Tampilkan Slide 1–2 di proyektor, cek presensi P2, lalu tanyakan secara lisan di mana murid biasa mengisi liburan Ramadhan.',
       },
@@ -288,7 +288,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: 'Kuis Evaluasi Pertemuan 2 & Refleksi',
         duration: '20 Menit',
         studentInstruction:
-          'Selesaikan 5 soal Evaluasi Pertemuan 2 untuk merekam pemahaman dialog dan deskripsi gambar, lalu tandai tuntas.',
+          'Selesaikan 5 soal Evaluasi Pertemuan 2 untuk merekam pemahaman dialog dan menuntaskan Pertemuan 2 secara otomatis.',
         teacherInstruction:
           'Cek nilai Evaluasi Pertemuan 2 seluruh anggota kelas dan beri apresiasi bagi pasangan dialog terbaik.',
       },
@@ -470,7 +470,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: 'Presensi & Mengenal Rute Perjalanan Haji',
         duration: '15 Menit',
         studentInstruction:
-          'Catat kehadiran Pertemuan 3 dan dengarkan pengantar perbedaan rukun Umrah (Sa’id) dan Haji (Zahrah).',
+          'Dengarkan pengantar perbedaan rukun Umrah (Sa’id) dan Haji (Zahrah) — kehadiran Pertemuan 3 tercatat otomatis.',
         teacherInstruction:
           'Tampilkan Slide 1–2 di proyektor, pastikan murid mencatat presensi P3, lalu gali pengetahuan awal tentang Arafah, Muzdalifah, dan Mina.',
       },
@@ -507,7 +507,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: 'Kuis Evaluasi Pertemuan 3 & Penutup',
         duration: '20 Menit',
         studentInstruction:
-          'Kerjakan 5 soal Evaluasi Pertemuan 3 untuk menguji ketepatan memahami isi bacaan & peta manasik, lalu tandai pertemuan tuntas.',
+          'Kerjakan 5 soal Evaluasi Pertemuan 3 untuk menguji pemahaman isi bacaan & peta manasik; status tuntas tercatat otomatis.',
         teacherInstruction:
           'Pantau hasil Evaluasi Pertemuan 3 di Portal Guru dan ulas singkat soal yang paling sering keliru.',
       },
@@ -689,7 +689,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         title: "Presensi & Pengenalan Konsep Anwa'ul Khabar",
         duration: '15 Menit',
         studentInstruction:
-          "Catat kehadiran Pertemuan 4 dan perhatikan perbedaan 3 contoh khabar dari mubtada 'الْحَجُّ' di bawah.",
+          "Perhatikan perbedaan 3 contoh khabar dari mubtada 'الْحَجُّ' di bawah — kehadiran Pertemuan 4 tercatat otomatis.",
         teacherInstruction:
           'Buka Slide 1–2 di proyektor, cek presensi P4, dan tunjukkan satu mubtada (الْحَجُّ) yang bisa berpasangan dengan khabar berbeda bentuk.',
       },
@@ -799,8 +799,8 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         transliteration: 'Alhamdulillaahi Rabbil ‘aalamiin, tammatid-duruusu bin-najaah',
         meaning: 'Segala puji bagi Allah Tuhan semesta alam, rangkaian pelajaran telah tuntas dengan sukses.',
         bulletPoints: [
-          'Pastikan semua murid menyelesaikan Evaluasi P4 dan menandai ceklis Tuntas.',
-          'Guru dapat mengunduh rekap lengkap P1–P4 dalam format CSV dari Portal Guru.',
+          'Pastikan semua murid menyelesaikan Evaluasi P4 sehingga status tuntas tercatat otomatis.',
+          'Guru dapat mengunduh rekap lengkap P1–P4 dalam format PDF atau CSV dari Portal Guru.',
         ],
         teacherNote: 'Apresiasi seluruh murid atas penyelesaian 4 pertemuan Maharah Bahasa Arab.',
       },

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { VIDEO_LESSONS_DATA } from '../data/learningData';
-import { VideoLessonItem } from '../types';
+import { VideoLessonItem, PertemuanId } from '../types';
 import { speakArabic, stopArabicAudio } from '../lib/audio';
 import {
   Play,
@@ -177,8 +177,15 @@ const AnimatedSceneCanvas: React.FC<{
   );
 };
 
+const SCENE_TO_MEETING: Record<VideoLessonItem['sceneTheme'], PertemuanId> = {
+  'flight-umrah': 'p1',
+  'salim-jamil': 'p2',
+  'manasik-haji': 'p3',
+  'shalih-qawaid': 'p4',
+};
+
 export const VideoLearningView: React.FC = () => {
-  const { awardXP, saveWordToFirestore, savedWords } = useAuth();
+  const { awardXP, saveWordToFirestore, savedWords, markSessionActivity } = useAuth();
   const [selectedVideo, setSelectedVideo] = useState<VideoLessonItem>(VIDEO_LESSONS_DATA[0]);
   const [currentSceneIdx, setCurrentSceneIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -234,12 +241,14 @@ export const VideoLearningView: React.FC = () => {
 
   const handleJumpScene = (idx: number) => {
     setCurrentSceneIdx(idx);
+    void markSessionActivity(SCENE_TO_MEETING[selectedVideo.sceneTheme], 's3');
     const line = selectedVideo.transcript[idx];
     if (line) handlePronounce(line.arabic);
   };
 
   const handleAnswerQuiz = (optionIdx: number) => {
     setQuizAnswered(optionIdx);
+    void markSessionActivity(SCENE_TO_MEETING[selectedVideo.sceneTheme], 's3');
     if (selectedVideo.checkpointQuiz && optionIdx === selectedVideo.checkpointQuiz.answerIndex) {
       setQuizPassed(true);
       awardXP(20);
@@ -335,7 +344,13 @@ export const VideoLearningView: React.FC = () => {
                   </button>
 
                   <button
-                    onClick={() => setIsPlaying(!isPlaying)}
+                    onClick={() => {
+                      const nextPlay = !isPlaying;
+                      setIsPlaying(nextPlay);
+                      if (nextPlay) {
+                        void markSessionActivity(SCENE_TO_MEETING[selectedVideo.sceneTheme], 's3');
+                      }
+                    }}
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 cursor-pointer shadow-md"
                   >
                     {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}

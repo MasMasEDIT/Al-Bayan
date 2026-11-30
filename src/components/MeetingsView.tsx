@@ -43,10 +43,8 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
     teacherClasses,
     activeClassCode,
     classMembers,
-    recordSessionAttendance,
-    toggleSessionStep,
     recordSessionQuizScore,
-    toggleSessionCompleted,
+    markSessionActivity,
   } = useAuth();
 
   const isGuru = userProfile?.role === 'guru';
@@ -54,7 +52,6 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
 
   const [selectedMeetingId, setSelectedMeetingId] = useState<PertemuanId>(initialMeetingId);
   const [activeStepId, setActiveStepId] = useState<MeetingStepId>('s1');
-  const [savingStep, setSavingStep] = useState<boolean>(false);
   const [teacherPreviewQuiz, setTeacherPreviewQuiz] = useState<boolean>(false);
 
   // Embedded Per-Meeting Evaluation Quiz State
@@ -101,30 +98,9 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
       ? Math.round(activeClassScores.reduce((a, b) => a + b, 0) / activeClassScores.length)
       : null;
 
-  const handleRecordAttendance = async () => {
-    setSavingStep(true);
-    try {
-      await recordSessionAttendance(activeMeeting.id);
-    } finally {
-      setSavingStep(false);
-    }
-  };
-
-  const handleToggleStep = async (stepId: MeetingStepId) => {
-    setSavingStep(true);
-    try {
-      await toggleSessionStep(activeMeeting.id, stepId);
-    } finally {
-      setSavingStep(false);
-    }
-  };
-
-  const handleToggleCompleteMeeting = async () => {
-    setSavingStep(true);
-    try {
-      await toggleSessionCompleted(activeMeeting.id, !progress?.completed);
-    } finally {
-      setSavingStep(false);
+  const handleAutoStep1 = () => {
+    if (!isGuru) {
+      void markSessionActivity(activeMeeting.id, 's1');
     }
   };
 
@@ -322,19 +298,16 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 <span>Rekap &amp; PDF Kelas</span>
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={handleToggleCompleteMeeting}
-                disabled={savingStep}
-                className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+              <div
+                className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 border whitespace-nowrap ${
                   progress?.completed
-                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30'
-                    : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                    : 'bg-white/10 border-white/20 text-sky-100'
                 }`}
               >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{progress?.completed ? 'Pertemuan Tuntas' : 'Tandai Tuntas'}</span>
-              </button>
+                <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                <span>{progress?.completed ? 'Pertemuan Tuntas' : 'Progres Otomatis'}</span>
+              </div>
             )}
           </div>
         </div>
@@ -394,7 +367,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
               <p className="text-slate-400">Status Pertemuan</p>
               <p className={`font-bold mt-0.5 ${progress?.completed ? 'text-emerald-300' : 'text-slate-200'}`}>
-                {progress?.completed ? 'Selesai (Ceklis)' : 'Sedang Berlangsung'}
+                {progress?.completed ? 'Tuntas Otomatis' : 'Sedang Berlangsung'}
               </p>
             </div>
           </div>
@@ -479,23 +452,26 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 <span>Tayangkan Slide Langkah {activeStep.stepNumber}</span>
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => handleToggleStep(activeStep.stepId)}
-                disabled={savingStep}
-                className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto ${
+              <div
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 self-start sm:self-auto ${
                   progress?.completedSteps?.includes(activeStep.stepId)
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                    : 'bg-slate-50 hover:bg-sky-50 border-slate-300 text-slate-800'
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
                 }`}
               >
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2
+                  className={`w-4 h-4 ${
+                    progress?.completedSteps?.includes(activeStep.stepId)
+                      ? 'text-emerald-600'
+                      : 'text-slate-400'
+                  }`}
+                />
                 <span>
                   {progress?.completedSteps?.includes(activeStep.stepId)
-                    ? 'Langkah Selesai'
-                    : 'Tandai Langkah Selesai'}
+                    ? 'Tercatat Otomatis'
+                    : 'Otomatis saat dipelajari'}
                 </span>
-              </button>
+              </div>
             )}
           </div>
 
@@ -533,7 +509,10 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => speakArabic(activeMeeting.apersepsiArabic)}
+                    onClick={() => {
+                      speakArabic(activeMeeting.apersepsiArabic);
+                      handleAutoStep1();
+                    }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-200/90 hover:bg-amber-300 text-amber-950 text-xs font-bold transition-colors cursor-pointer"
                   >
                     <Volume2 className="w-4 h-4" />
@@ -626,28 +605,28 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleRecordAttendance}
-                    disabled={savingStep}
-                    className={`px-5 py-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                  <div
+                    className={`px-4 py-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
                       progress?.attended
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                        : 'bg-sky-700 hover:bg-sky-800 text-white shadow-sm'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-sky-50 border-sky-200 text-sky-900'
                     }`}
                   >
-                    <UserCheck className="w-4 h-4" />
+                    <UserCheck className={`w-4 h-4 shrink-0 ${progress?.attended ? 'text-emerald-600' : 'text-sky-700'}`} />
                     <span>
                       {progress?.attended
-                        ? `Kehadiran Pertemuan ${activeMeeting.meetingNumber} Sudah Tercatat`
-                        : `Catat Kehadiran Pertemuan ${activeMeeting.meetingNumber} (+10 XP)`}
+                        ? `Kehadiran Pertemuan ${activeMeeting.meetingNumber} Tercatat Otomatis`
+                        : 'Presensi otomatis tercatat saat menyimak audio apersepsi atau lanjut langkah.'}
                     </span>
-                  </button>
+                  </div>
 
                   <button
                     type="button"
-                    onClick={() => setActiveStepId('s2')}
-                    className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => {
+                      handleAutoStep1();
+                      setActiveStepId('s2');
+                    }}
+                    className="px-5 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <span>Lanjut ke Langkah 2</span>
                     <ArrowRight className="w-4 h-4" />

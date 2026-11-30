@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 
 export const MufrodatView: React.FC = () => {
-  const { savedWords, saveWordToFirestore, removeWordFromFirestore, recordLessonProgress, progressList, awardXP } = useAuth();
+  const { savedWords, saveWordToFirestore, removeWordFromFirestore, recordLessonProgress, progressList, awardXP, markSessionActivity } = useAuth();
   const [viewMode, setViewMode] = useState<'flashcard' | 'list'>('flashcard');
   const [selectedChapter, setSelectedChapter] = useState<string>('Semua Bab');
   const [selectedMood, setSelectedMood] = useState<string>('semua');
@@ -60,6 +60,7 @@ export const MufrodatView: React.FC = () => {
   const isLessonDone = (id: string) => progressList.some((p) => p.lessonId === id && p.completed);
 
   const toggleBookmark = async (item: typeof MUFRODAT_DATA[0]) => {
+    void markSessionActivity('p1', 's2');
     if (isWordSaved(item.id)) {
       await removeWordFromFirestore(item.id);
     } else {
@@ -74,6 +75,7 @@ export const MufrodatView: React.FC = () => {
   };
 
   const handleCustomAudio = (text: string, rate: number = 1.0) => {
+    void markSessionActivity('p1', 's2');
     speakArabic(text, {
       speed: rate < 0.8 ? 'very-slow' : 'slow',
       playbackRate: rate < 0.8 ? 0.85 : 0.95,
@@ -99,6 +101,7 @@ export const MufrodatView: React.FC = () => {
   };
 
   const handleMasteryRating = async (status: 'bingung' | 'cukup' | 'hafal') => {
+    void markSessionActivity('p1', 's2');
     if (status === 'hafal') {
       await awardXP(5);
       await recordLessonProgress({
@@ -265,7 +268,10 @@ export const MufrodatView: React.FC = () => {
 
           {/* Interactive Flip Card Container */}
           <div
-            onClick={() => setIsFlipped(!isFlipped)}
+            onClick={() => {
+              setIsFlipped(!isFlipped);
+              void markSessionActivity('p1', 's2');
+            }}
             className="cursor-pointer select-none perspective-[1000px] min-h-[360px]"
           >
             <div
@@ -430,7 +436,10 @@ export const MufrodatView: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setIsFlipped(!isFlipped)}
+                onClick={() => {
+                  setIsFlipped(!isFlipped);
+                  void markSessionActivity('p1', 's2');
+                }}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-400" />

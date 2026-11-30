@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export const HiwarView: React.FC = () => {
-  const { recordLessonProgress, awardXP } = useAuth();
+  const { recordLessonProgress, awardXP, markSessionActivity } = useAuth();
   const [selectedHiwarId, setSelectedHiwarId] = useState<string>(HIWAR_DATA[0].id);
   const [activeMode, setActiveMode] = useState<'roleplay' | 'comic' | 'gambar'>('roleplay');
   const [showTransliteration, setShowTransliteration] = useState<boolean>(true);
@@ -40,6 +40,7 @@ export const HiwarView: React.FC = () => {
   };
 
   const handleChoiceSelect = async (choiceIdx: number, isCorrect: boolean) => {
+    void markSessionActivity('p2', 's2');
     setSelectedChoice(choiceIdx);
     if (isCorrect) {
       setRoleplayScore((prev) => prev + 25);
@@ -48,6 +49,7 @@ export const HiwarView: React.FC = () => {
   };
 
   const handleNextDialogueStep = () => {
+    void markSessionActivity('p2', 's2');
     setSelectedChoice(null);
     if (chatStep < currentHiwar.dialogues.length - 1) {
       setChatStep((prev) => prev + 1);
@@ -70,6 +72,7 @@ export const HiwarView: React.FC = () => {
   };
 
   const playEntireDialogue = () => {
+    void markSessionActivity('p2', 's2');
     const joined = currentHiwar.dialogues.map((d) => d.arabic).join(' ');
     speakArabic(joined);
   };
@@ -165,7 +168,8 @@ export const HiwarView: React.FC = () => {
                     <button
                       onClick={() => {
                         speakArabic(card.promptArabic);
-                        awardXP(5);
+                        void awardXP(5);
+                        void markSessionActivity('p2', 's2');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
                     >
@@ -288,7 +292,10 @@ export const HiwarView: React.FC = () => {
                           >
                             <div className="flex items-start justify-between gap-3">
                               <button
-                                onClick={() => speakArabic(d.arabic)}
+                                onClick={() => {
+                                  speakArabic(d.arabic);
+                                  void markSessionActivity('p2', 's2');
+                                }}
                                 className={`p-1 rounded-lg ${isUser ? 'hover:bg-white/10 text-sky-200' : 'hover:bg-slate-100 text-sky-700'} cursor-pointer shrink-0`}
                               >
                                 <Volume2 className="w-4 h-4" />
@@ -413,7 +420,10 @@ export const HiwarView: React.FC = () => {
                           {d.speaker} ({d.arabicSpeaker})
                         </span>
                         <button
-                          onClick={() => speakArabic(d.arabic)}
+                          onClick={() => {
+                            speakArabic(d.arabic);
+                            void markSessionActivity('p2', 's2');
+                          }}
                           className={`p-1 rounded-lg ${isLeft ? 'hover:bg-slate-100 text-sky-700' : 'hover:bg-white/10 text-white'} cursor-pointer`}
                         >
                           <Volume2 className="w-4 h-4" />

@@ -611,7 +611,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isGuru
                 ? 'Pantau kehadiran kelas tiap pertemuan, buka ruang mengajar 4 langkah, atau tayangkan slide proyektor.'
-                : 'Seluruh pertemuan terbuka — ikuti langkah 1 hingga 4 tiap pertemuan lalu tandai ceklis tuntas.'}
+                : 'Seluruh pertemuan terbuka — kehadiran, progres langkah & ketuntasan tercatat otomatis saat Anda belajar dan mengerjakan evaluasi.'}
             </p>
           </div>
         </div>

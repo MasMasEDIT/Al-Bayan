@@ -152,6 +152,7 @@ interface AuthContextType {
     quizTitle: string
   ) => Promise<void>;
   toggleSessionCompleted: (sessionId: PertemuanId, completed: boolean) => Promise<void>;
+  markSessionActivity: (sessionId: PertemuanId, stepId: MeetingStepId) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -204,6 +205,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+
+  const sessionMapRef = useRef<Record<PertemuanId, SessionProgressRecord>>(buildEmptySessionMap(''));
+  const userProfileRef = useRef<UserProfile | null>(null);
+
+  useEffect(() => {
+    userProfileRef.current = userProfile;
+  }, [userProfile]);
+
+  useEffect(() => {
+    sessionMapRef.current = sessionProgressMap;
+  }, [sessionProgressMap]);
 
   const handleSetSelectedRole = (role: UserRole) => {
     selectedRoleRef.current = role;
@@ -277,12 +289,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           handleFirestoreError(err, OperationType.GET, userDocPath);
         }
       } else {
+        const emptyMap = buildEmptySessionMap('');
+        sessionMapRef.current = emptyMap;
+        userProfileRef.current = null;
         startTransition(() => {
           setUserProfile(null);
           setSavedWords([]);
           setProgressList([]);
           setQuizResults([]);
-          setSessionProgressMap(buildEmptySessionMap(''));
+          setSessionProgressMap(emptyMap);
           setJoinedClass(null);
           setTeacherClasses([]);
           setActiveClassCode('');
@@ -379,6 +394,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             nextMap[data.sessionId] = data;
           }
         });
+        sessionMapRef.current = nextMap;
         startTransition(() => {
           setSessionProgressMap(nextMap);
         });
@@ -677,20 +693,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const awardXP = async (amount: number) => {
-    if (!currentUser || !userProfile || amount <= 0) return;
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || !profile || amount <= 0) return;
     const userDocPath = `users/${currentUser.uid}`;
     try {
-      const newXP = (userProfile.xp || 0) + amount;
-      let newLevel = userProfile.level || 'Pemula';
+      const newXP = (profile.xp || 0) + amount;
+      let newLevel = profile.level || 'Pemula';
       if (newXP >= 500) newLevel = 'Mahir';
       else if (newXP >= 200) newLevel = 'Menengah';
 
-      const updated = {
-        ...userProfile,
+      const updated: UserProfile = {
+        ...profile,
         xp: newXP,
         level: newLevel,
         updatedAt: new Date().toISOString(),
       };
+      userProfileRef.current = updated;
       await setDoc(doc(db, 'users', currentUser.uid), updated);
       setUserProfile(updated);
     } catch (err) {
@@ -1087,39 +1105,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ) => {
     if (!currentUser) return;
     const path = `users/${currentUser.uid}/session_progress/${sessionId}`;
+    const nextMap = {
+      ...sessionMapRef.current,
+      [sessionId]: nextRecord,
+    };
+    sessionMapRef.current = nextMap;
+    setSessionProgressMap(nextMap);
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'session_progress', sessionId), nextRecord);
-      const nextMap = {
-        ...sessionProgressMap,
-        [sessionId]: nextRecord,
-      };
-      setSessionProgressMap(nextMap);
       await syncMemberProgressToClass(nextMap);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, path);
     }
   };
 
-  const recordSessionAttendance = async (sessionId: PertemuanId) => {
+  const markSessionActivity = async (sessionId: PertemuanId, stepId: MeetingStepId) => {
     if (!currentUser) return;
-    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
-    const stepsSet = new Set<MeetingStepId>(current.completedSteps);
-    stepsSet.add('s1');
+    if (userProfileRef.current?.role === 'guru') return;
+
+    const current =
+      sessionMapRef.current[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
     const wasAttended = current.attended;
+    const alreadyHasStep = current.completedSteps.includes(stepId);
+
+    const orderedSteps: MeetingStepId[] = ['s1', 's2', 's3', 's4'];
+    const nextStepsSet = new Set<MeetingStepId>(current.completedSteps);
+    nextStepsSet.add(stepId);
+    const nextSteps = orderedSteps.filter((s) => nextStepsSet.has(s));
+
+    const allFourDone = orderedSteps.every((s) => nextSteps.includes(s));
+    const shouldComplete = current.completed || allFourDone;
+
+    if (wasAttended && alreadyHasStep && current.completed === shouldComplete) {
+      return;
+    }
 
     const nextRecord: SessionProgressRecord = {
       ...current,
       userId: currentUser.uid,
       sessionId,
       attended: true,
-      completedSteps: Array.from(stepsSet).slice(0, 4),
+      completedSteps: nextSteps.slice(0, 4),
+      completed: shouldComplete,
       updatedAt: new Date().toISOString(),
     };
 
     await writeSessionProgress(sessionId, nextRecord);
-    if (!wasAttended) {
-      await awardXP(10);
+
+    const xpEarned = (!wasAttended ? 10 : 0) + (!alreadyHasStep ? 10 : 0);
+    if (xpEarned > 0) {
+      await awardXP(xpEarned);
     }
+  };
+
+  const recordSessionAttendance = async (sessionId: PertemuanId) => {
+    await markSessionActivity(sessionId, 's1');
   };
 
   const toggleSessionStep = async (
@@ -1128,7 +1168,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     forceState?: boolean
   ) => {
     if (!currentUser) return;
-    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const current =
+      sessionMapRef.current[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
     const exists = current.completedSteps.includes(stepId);
     const shouldComplete = forceState !== undefined ? forceState : !exists;
 
@@ -1162,17 +1203,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     quizTitle: string
   ) => {
     if (!currentUser) return;
-    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const current =
+      sessionMapRef.current[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
     const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
+    const orderedSteps: MeetingStepId[] = ['s1', 's2', 's3', 's4'];
     const stepsSet = new Set<MeetingStepId>(current.completedSteps);
     stepsSet.add('s4');
+    const nextSteps = orderedSteps.filter((s) => stepsSet.has(s));
 
     const nextRecord: SessionProgressRecord = {
       ...current,
       userId: currentUser.uid,
       sessionId,
       attended: true,
-      completedSteps: Array.from(stepsSet).slice(0, 4),
+      completedSteps: nextSteps.slice(0, 4),
       quizTaken: true,
       quizScore: Math.max(current.quizTaken ? current.quizScore : 0, clampedScore),
       completed: true,
@@ -1192,7 +1236,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const toggleSessionCompleted = async (sessionId: PertemuanId, completed: boolean) => {
     if (!currentUser) return;
-    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const current =
+      sessionMapRef.current[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
     const nextRecord: SessionProgressRecord = {
       ...current,
       userId: currentUser.uid,
@@ -1242,6 +1287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleSessionStep,
         recordSessionQuizScore,
         toggleSessionCompleted,
+        markSessionActivity,
       }}
     >
       {children}

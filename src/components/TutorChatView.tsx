@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { speakArabic } from '../lib/audio';
+import { useAuth } from '../context/AuthContext';
 import {
   BotMessageSquare,
   Send,
@@ -17,6 +18,7 @@ interface Message {
 }
 
 export const TutorChatView: React.FC = () => {
+  const { markSessionActivity } = useAuth();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
@@ -93,6 +95,7 @@ Silakan tulis pertanyaanmu di bawah ini!`,
         text: data.reply || 'Mohon maaf, ustadz belum bisa menjawab pertanyaan tersebut.',
       };
       setMessages((prev) => [...prev, tutorMsg]);
+      void markSessionActivity('p2', 's3');
     } catch (err: any) {
       console.error(err);
       setMessages((prev) => [

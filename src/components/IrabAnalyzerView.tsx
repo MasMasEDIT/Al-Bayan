@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { speakArabic } from '../lib/audio';
 import { SentenceAnalysis } from '../types';
+import { useAuth } from '../context/AuthContext';
 import {
   Sparkles,
   Volume2,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 
 export const IrabAnalyzerView: React.FC = () => {
+  const { markSessionActivity } = useAuth();
   const [inputSentence, setInputSentence] = useState<string>('الْحَجُّ دُرُوْسُهُ كَثِيْرَةٌ');
   const [loading, setLoading] = useState<boolean>(false);
   const [analysis, setAnalysis] = useState<SentenceAnalysis | null>(null);
@@ -46,6 +48,7 @@ export const IrabAnalyzerView: React.FC = () => {
 
       const data: SentenceAnalysis = await response.json();
       setAnalysis(data);
+      void markSessionActivity('p4', 's3');
     } catch (err: any) {
       console.error('Error analyzing sentence:', err);
       setErrorMsg(err.message || 'Terjadi gangguan saat membedah kalimat.');

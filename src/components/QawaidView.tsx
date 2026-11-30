@@ -75,7 +75,7 @@ const AL_HAJJ_KHABAR_MODES: Record<
 };
 
 export const QawaidView: React.FC = () => {
-  const { recordLessonProgress, progressList, awardXP } = useAuth();
+  const { recordLessonProgress, progressList, awardXP, markSessionActivity } = useAuth();
   const [selectedLessonId, setSelectedLessonId] = useState<string>(QAWAID_DATA[0].id);
   const [activeTab, setActiveTab] = useState<'modul' | 'lab'>('lab');
   const [quizAnswers, setQuizAnswers] = useState<{ [qIndex: number]: number }>({});
@@ -96,6 +96,7 @@ export const QawaidView: React.FC = () => {
   };
 
   const handleCheckQuiz = async () => {
+    void markSessionActivity('p4', 's2');
     setQuizSubmitted(true);
     let correct = 0;
     const questions = currentLesson.practiceQuestions || [];
@@ -215,7 +216,10 @@ export const QawaidView: React.FC = () => {
                   <h3 className="font-extrabold text-slate-900 text-base">Transformasi 5 Jenis Khabar</h3>
                 </div>
                 <button
-                  onClick={() => speakArabic(`الْحَاجُّ ${activeKhabar.khabar}`)}
+                  onClick={() => {
+                    speakArabic(`الْحَاجُّ ${activeKhabar.khabar}`);
+                    void markSessionActivity('p4', 's2');
+                  }}
                   className="p-2 rounded-xl bg-sky-50 text-sky-800 hover:bg-sky-100 cursor-pointer"
                   title="Dengarkan Kalimat"
                 >
@@ -227,7 +231,10 @@ export const QawaidView: React.FC = () => {
                 {(Object.keys(AL_HAJJ_KHABAR_MODES) as KhabarMode[]).map((mode) => (
                   <button
                     key={mode}
-                    onClick={() => setKhabarMode(mode)}
+                    onClick={() => {
+                      setKhabarMode(mode);
+                      void markSessionActivity('p4', 's2');
+                    }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                       khabarMode === mode
                         ? 'bg-sky-700 text-white border-sky-700 shadow-xs'
@@ -270,7 +277,10 @@ export const QawaidView: React.FC = () => {
                   <h3 className="font-extrabold text-slate-900 text-base">Keselarasan Dhamir Rabith (الضَّمِيْرُ الرَّابِطُ)</h3>
                 </div>
                 <button
-                  onClick={() => speakArabic(`${dhamirExample.mubtada} ${dhamirExample.khabar}`)}
+                  onClick={() => {
+                    speakArabic(`${dhamirExample.mubtada} ${dhamirExample.khabar}`);
+                    void markSessionActivity('p4', 's2');
+                  }}
                   className="p-2 rounded-xl bg-sky-50 text-sky-800 hover:bg-sky-100 cursor-pointer"
                   title="Dengarkan Kalimat"
                 >
@@ -286,7 +296,10 @@ export const QawaidView: React.FC = () => {
                 ].map((opt) => (
                   <button
                     key={opt.id}
-                    onClick={() => setSubjectType(opt.id)}
+                    onClick={() => {
+                      setSubjectType(opt.id);
+                      void markSessionActivity('p4', 's2');
+                    }}
                     className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       subjectType === opt.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                     }`}
@@ -481,7 +494,10 @@ export const QawaidView: React.FC = () => {
                         <div key={exIdx} className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col justify-between">
                           <div className="flex items-center justify-between text-right">
                             <button
-                              onClick={() => speakArabic(ex.arabic)}
+                              onClick={() => {
+                                speakArabic(ex.arabic);
+                                void markSessionActivity('p4', 's2');
+                              }}
                               className="p-1 rounded-lg text-sky-800 hover:bg-sky-50 cursor-pointer"
                               title="Dengarkan Contoh"
                             >
