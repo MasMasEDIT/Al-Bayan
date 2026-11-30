@@ -105,7 +105,8 @@ interface AuthContextType {
   signInWithGoogle: (preferredRole?: UserRole) => Promise<void>;
   registerWithEmail: (payload: RegisterPayload) => Promise<void>;
   loginWithEmail: (payload: EmailLoginPayload) => Promise<void>;
-  updateUserRole: (newRole: UserRole) => Promise<void>;
+  isStudentPreview: boolean;
+  setStudentPreview: (enabled: boolean) => void;
   logout: () => Promise<void>;
   awardXP: (amount: number) => Promise<void>;
   saveWordToFirestore: (word: {
@@ -204,6 +205,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
   const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [studentPreviewState, setStudentPreviewState] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
   const sessionMapRef = useRef<Record<PertemuanId, SessionProgressRecord>>(buildEmptySessionMap(''));
@@ -292,6 +294,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const emptyMap = buildEmptySessionMap('');
         sessionMapRef.current = emptyMap;
         userProfileRef.current = null;
+        setStudentPreviewState(false);
         startTransition(() => {
           setUserProfile(null);
           setSavedWords([]);
@@ -584,22 +587,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      if (cred.user && role) {
+      if (cred.user) {
         const userDocRef = doc(db, 'users', cred.user.uid);
         const snap = await getDoc(userDocRef);
         if (snap.exists()) {
           const existing = snap.data() as UserProfile;
-          if (existing.role !== role) {
-            const updated: UserProfile = {
-              ...existing,
-              role,
-              updatedAt: new Date().toISOString(),
-            };
-            await setDoc(userDocRef, updated);
-            setUserProfile(updated);
-          } else {
-            setUserProfile(existing);
+          if (existing.role === 'siswa' && role === 'guru') {
+            await signOut(auth);
+            setCurrentUser(null);
+            setUserProfile(null);
+            setLoginError('Akun ini terdaftar sebagai Siswa. Silakan pilih tab Akses Siswa untuk masuk.');
+            return;
           }
+          setUserProfile(existing);
         }
       }
     } catch (err: any) {
@@ -646,15 +646,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUserProfile(newProf);
         } else {
           const existing = snap.data() as UserProfile;
-          if (existing.role !== chosenRole && preferredRole) {
-            const updated = {
-              ...existing,
-              role: chosenRole,
-              updatedAt: new Date().toISOString(),
-            };
-            await setDoc(userDocRef, updated);
-            setUserProfile(updated);
+          if (existing.role === 'siswa' && chosenRole === 'guru') {
+            await signOut(auth);
+            setCurrentUser(null);
+            setUserProfile(null);
+            setLoginError('Akun ini terdaftar sebagai Siswa. Silakan pilih tab Akses Siswa untuk masuk.');
+            return;
           }
+          setUserProfile(existing);
         }
       }
     } catch (err: any) {
@@ -665,24 +664,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const updateUserRole = async (newRole: UserRole) => {
-    if (!currentUser || !userProfile) return;
-    const userDocPath = `users/${currentUser.uid}`;
-    try {
-      const updated: UserProfile = {
-        ...userProfile,
-        role: newRole,
-        updatedAt: new Date().toISOString(),
-      };
-      await setDoc(doc(db, 'users', currentUser.uid), updated);
-      setUserProfile(updated);
-      handleSetSelectedRole(newRole);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, userDocPath);
+  const isStudentPreview = userProfile?.role === 'guru' && studentPreviewState;
+
+  const setStudentPreview = (enabled: boolean) => {
+    const activeRole = userProfileRef.current?.role || userProfile?.role;
+    if (activeRole !== 'guru') {
+      setStudentPreviewState(false);
+      return;
     }
+    setStudentPreviewState(enabled);
   };
 
   const logout = async () => {
+    setStudentPreviewState(false);
     setCurrentUser(null);
     setUserProfile(null);
     try {
@@ -1272,7 +1266,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         registerWithEmail,
         loginWithEmail,
-        updateUserRole,
+        isStudentPreview,
+        setStudentPreview,
         logout,
         awardXP,
         saveWordToFirestore,

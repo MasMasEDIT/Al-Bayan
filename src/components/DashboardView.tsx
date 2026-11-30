@@ -63,8 +63,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     joinClassByCode,
     leaveJoinedClass,
     classroomNotice,
+    isStudentPreview,
   } = useAuth();
-  const isGuru = userProfile?.role === 'guru';
+  const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
   const activeTeacherClass = teacherClasses.find((c) => c.classCode === activeClassCode) || null;
   const teacherAvgScore = (() => {
     const keys: PertemuanId[] = ['p1', 'p2', 'p3', 'p4'];

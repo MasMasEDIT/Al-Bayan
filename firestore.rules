@@ -182,6 +182,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId);
       allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId) &&
         incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
         incoming().createdAt == existing().createdAt;
       allow delete: if false;
 

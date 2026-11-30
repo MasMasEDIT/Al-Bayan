@@ -22,7 +22,7 @@ import { QiraahView } from './components/QiraahView';
 import { MeetingsView } from './components/MeetingsView';
 import { PresentationModal } from './components/PresentationModal';
 import { MEETINGS_CURRICULUM } from './data/meetingsData';
-import { PertemuanId, UserRole } from './types';
+import { PertemuanId } from './types';
 import { Loader2, Sparkles, ShieldCheck, ArrowLeft, Calendar } from 'lucide-react';
 
 interface ErrorBoundaryState {
@@ -90,31 +90,29 @@ const getModuleLabel = (tab: string, isGuru: boolean): string => {
 };
 
 const MainAppContent: React.FC = () => {
-  const { currentUser, userProfile, loading } = useAuth();
-  const isGuru = userProfile?.role === 'guru';
+  const { currentUser, userProfile, loading, isStudentPreview } = useAuth();
+  const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [activeMeetingId, setActiveMeetingId] = useState<PertemuanId>('p1');
   const [presentationState, setPresentationState] = useState<{
     meetingId: PertemuanId;
     slideIndex: number;
   } | null>(null);
-  const lastRoleRef = useRef<UserRole | undefined>(undefined);
+  const lastEffectiveGuruRef = useRef<boolean | undefined>(undefined);
 
-  // Sync default landing workspace whenever user logs in or switches role (Guru <-> Siswa)
+  // Sync default landing workspace whenever user logs in or teacher toggles Student Preview
   useEffect(() => {
-    if (!currentUser) {
-      lastRoleRef.current = undefined;
+    if (!currentUser || !userProfile?.role) {
+      lastEffectiveGuruRef.current = undefined;
       setActiveTab('dashboard');
       return;
     }
-    const role = userProfile?.role;
-    if (!role) return;
 
-    if (lastRoleRef.current !== role) {
-      lastRoleRef.current = role;
-      setActiveTab(role === 'guru' ? 'teacher' : 'dashboard');
+    if (lastEffectiveGuruRef.current !== isGuru) {
+      lastEffectiveGuruRef.current = isGuru;
+      setActiveTab(isGuru ? 'teacher' : 'dashboard');
     }
-  }, [currentUser, userProfile?.role]);
+  }, [currentUser, userProfile?.role, isGuru]);
 
   const handleOpenMeeting = (meetingId: PertemuanId) => {
     setActiveMeetingId(meetingId);

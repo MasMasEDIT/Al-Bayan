@@ -45,9 +45,10 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
     classMembers,
     recordSessionQuizScore,
     markSessionActivity,
+    isStudentPreview,
   } = useAuth();
 
-  const isGuru = userProfile?.role === 'guru';
+  const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
   const activeTeacherClass = teacherClasses.find((c) => c.classCode === activeClassCode) || null;
 
   const [selectedMeetingId, setSelectedMeetingId] = useState<PertemuanId>(initialMeetingId);

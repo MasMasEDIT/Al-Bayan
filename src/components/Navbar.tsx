@@ -22,8 +22,9 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
-  const { currentUser, userProfile, activeClassCode, logout, updateUserRole } = useAuth();
-  const isGuru = userProfile?.role === 'guru';
+  const { currentUser, userProfile, activeClassCode, logout, isStudentPreview, setStudentPreview } = useAuth();
+  const isActualGuru = userProfile?.role === 'guru';
+  const isGuru = isActualGuru && !isStudentPreview;
   const homeTab = isGuru ? 'teacher' : 'dashboard';
 
   const topLinks = isGuru
@@ -42,10 +43,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
         { id: 'saved', label: 'Kamus', icon: Bookmark },
       ];
 
-  const handleToggleRole = async () => {
-    const nextRole = isGuru ? 'siswa' : 'guru';
-    await updateUserRole(nextRole);
-    setActiveTab(nextRole === 'guru' ? 'teacher' : 'dashboard');
+  const handleExitStudentPreview = () => {
+    if (!isActualGuru) return;
+    setStudentPreview(false);
+    setActiveTab('teacher');
   };
 
   return (
@@ -111,30 +112,31 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
               </button>
             )}
 
-            {/* Quick Role Toggle (Siswa <-> Guru) */}
-            <button
-              type="button"
-              onClick={handleToggleRole}
-              title={`Klik untuk beralih ke mode ${isGuru ? 'Siswa' : 'Guru'}`}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                isGuru
-                  ? 'bg-amber-500/20 border-amber-400/40 text-amber-300 hover:bg-amber-500/30'
-                  : 'bg-sky-900/50 border-sky-400/30 text-sky-200 hover:bg-sky-900/80'
-              }`}
-            >
-              {isGuru ? (
-                <>
+            {/* Role Badge: Static Mode Siswa for students, Mode Guru / Exit Preview for teachers */}
+            {isActualGuru ? (
+              isStudentPreview ? (
+                <button
+                  type="button"
+                  onClick={handleExitStudentPreview}
+                  title="Kembali ke tampilan Dashboard Guru"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 bg-amber-500/20 border-amber-400/40 text-amber-300 hover:bg-amber-500/30"
+                >
+                  <BookOpenCheck className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Kembali ke Mode Guru</span>
+                  <RotateCw className="w-3 h-3 opacity-80" />
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap shrink-0 bg-amber-500/20 border-amber-400/40 text-amber-300">
                   <BookOpenCheck className="w-3.5 h-3.5 text-amber-400" />
                   <span>Mode Guru</span>
-                </>
-              ) : (
-                <>
-                  <GraduationCap className="w-3.5 h-3.5 text-sky-300" />
-                  <span>Mode Siswa</span>
-                </>
-              )}
-              <RotateCw className="w-3 h-3 opacity-70" />
-            </button>
+                </div>
+              )
+            ) : (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap shrink-0 bg-sky-900/50 border-sky-400/30 text-sky-200">
+                <GraduationCap className="w-3.5 h-3.5 text-sky-300" />
+                <span>Mode Siswa</span>
+              </div>
+            )}
 
             {/* Right Status Pill: Classroom Code for Guru, Streak & XP for Siswa */}
             {userProfile && (

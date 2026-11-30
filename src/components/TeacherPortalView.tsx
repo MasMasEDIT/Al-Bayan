@@ -41,7 +41,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 }) => {
   const {
     userProfile,
-    updateUserRole,
+    setStudentPreview,
     teacherClasses,
     activeClassCode,
     setActiveTeacherClass,
@@ -474,9 +474,9 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 
             <button
               type="button"
-              onClick={() => updateUserRole('siswa')}
+              onClick={() => setStudentPreview(true)}
               className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-              title="Beralih ke tampilan belajar siswa"
+              title="Pratinjau tampilan belajar siswa tanpa mengubah akun guru"
             >
               <GraduationCap className="w-4 h-4 text-amber-300" />
               <span>Pratinjau Mode Siswa</span>
