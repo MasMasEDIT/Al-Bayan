@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { MEETINGS_CURRICULUM } from '../data/meetingsData';
+import { MUFRODAT_DATA } from '../data/learningData';
 import { MEETING_ACHIEVEMENT_BADGES } from './AchievementsPanel';
 import { useAuth } from '../context/AuthContext';
 import { speakArabic } from '../lib/audio';
@@ -8,6 +9,8 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Clock,
   BookOpen,
   Gamepad2,
@@ -23,6 +26,10 @@ import {
   Users,
   Eye,
   BookOpenCheck,
+  Headphones,
+  Film,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 
 interface MeetingsViewProps {
@@ -45,6 +52,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
     classMembers,
     recordSessionQuizScore,
     markSessionActivity,
+    awardXP,
     isStudentPreview,
   } = useAuth();
 
@@ -54,6 +62,15 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
   const [selectedMeetingId, setSelectedMeetingId] = useState<PertemuanId>(initialMeetingId);
   const [activeStepId, setActiveStepId] = useState<MeetingStepId>('s1');
   const [teacherPreviewQuiz, setTeacherPreviewQuiz] = useState<boolean>(false);
+  const [showRppDrawer, setShowRppDrawer] = useState<boolean>(false);
+  const [showIstimaText, setShowIstimaText] = useState<boolean>(false);
+  const [rppSummaryInput, setRppSummaryInput] = useState<string>(
+    () => localStorage.getItem('albayan_p1_rpp_summary') || ''
+  );
+  const [rppVocabInput, setRppVocabInput] = useState<string>(
+    () => localStorage.getItem('albayan_p1_rpp_vocab') || ''
+  );
+  const [rppSavedBanner, setRppSavedBanner] = useState<boolean>(false);
 
   // Embedded Per-Meeting Evaluation Quiz State
   const [quizStarted, setQuizStarted] = useState<boolean>(false);
@@ -104,6 +121,35 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
       void markSessionActivity(activeMeeting.id, 's1');
     }
   };
+
+  const handleSaveRppTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rppSummaryInput.trim() && !rppVocabInput.trim()) return;
+    localStorage.setItem('albayan_p1_rpp_summary', rppSummaryInput.trim());
+    localStorage.setItem('albayan_p1_rpp_vocab', rppVocabInput.trim());
+    setRppSavedBanner(true);
+    if (!isGuru) {
+      void markSessionActivity('p1', 's3');
+      await awardXP(15);
+    }
+  };
+
+  // Exact 10 RPP Page 2 Kosakata IDs in order
+  const rppKosakataIds = [
+    'muf-hu-4',
+    'muf-hu-1',
+    'muf-hu-3',
+    'muf-hu-2',
+    'muf-hu-5b',
+    'muf-hu-5',
+    'muf-hu-4b',
+    'muf-hu-3b',
+    'muf-hu-6',
+    'muf-hu-5c',
+  ];
+  const rppKosakataItems = rppKosakataIds
+    .map((id) => MUFRODAT_DATA.find((m) => m.id === id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
   const questions = activeMeeting.evaluationQuiz;
   const currentQ = questions[qIndex];
@@ -375,6 +421,118 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
         )}
       </div>
 
+      {/* Collapsible RPP Perangkat Pembelajaran Panel (Pertemuan 1 RPP) */}
+      {activeMeeting.rppIdentity && (
+        <div className="bg-white rounded-3xl border border-amber-300/80 shadow-xs overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowRppDrawer((v) => !v)}
+            className="w-full px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-left bg-amber-50/70 hover:bg-amber-50 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                  Dokumen RPP Resmi · TP {activeMeeting.rppIdentity.tahunPelajaran}
+                </p>
+                <p className="font-display font-bold text-sm text-slate-900">
+                  {activeMeeting.rppIdentity.pendekatan} · Metode {activeMeeting.rppIdentity.metode}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800">
+              <span>{showRppDrawer ? 'Tutup Rincian RPP' : 'Lihat KD, IPK, Tujuan & Rubrik RPP'}</span>
+              {showRppDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </span>
+          </button>
+
+          {showRppDrawer && (
+            <div className="p-6 border-t border-amber-200/70 space-y-5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div>
+                  <p className="text-slate-500">Bidang Studi / Instansi</p>
+                  <p className="font-bold text-slate-900 mt-0.5">
+                    {activeMeeting.rppIdentity.bidangStudi} · {activeMeeting.rppIdentity.instansi}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Kelas / Semester</p>
+                  <p className="font-bold text-slate-900 mt-0.5">{activeMeeting.rppIdentity.kelasSemester}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Media Pembelajaran</p>
+                  <p className="font-bold text-slate-900 mt-0.5">
+                    {activeMeeting.rppIdentity.media.join(', ')}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Guru Bidang Studi</p>
+                  <p className="font-bold text-slate-900 mt-0.5">
+                    {activeMeeting.rppIdentity.guruPengampu}
+                    {activeMeeting.rppIdentity.nip ? ` (NIP ${activeMeeting.rppIdentity.nip})` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p className="font-extrabold text-sky-900 uppercase tracking-wider">
+                    A. Kompetensi Dasar (KD)
+                  </p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-slate-700 leading-relaxed">
+                    {activeMeeting.rppIdentity.kompetensiDasar.map((kd, i) => (
+                      <li key={i}>{kd}</li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p className="font-extrabold text-sky-900 uppercase tracking-wider">
+                    B. Indikator Keberhasilan (IPK)
+                  </p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-slate-700 leading-relaxed">
+                    {activeMeeting.rppIdentity.indikatorPencapaian.map((ipk, i) => (
+                      <li key={i}>{ipk}</li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-200 space-y-2">
+                  <p className="font-extrabold text-sky-900 uppercase tracking-wider">
+                    C. Tujuan Pembelajaran
+                  </p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-slate-800 leading-relaxed">
+                    {activeMeeting.rppIdentity.tujuanPembelajaran.map((tp, i) => (
+                      <li key={i}>{tp}</li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+
+              {activeMeeting.rubric && (
+                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-2">
+                  <p className="font-extrabold text-amber-950 uppercase tracking-wider">
+                    H. Rubrik Penilaian RPP (Total Bobot 100)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 tabular-nums">
+                    {activeMeeting.rubric.map((r) => (
+                      <div key={r.aspect} className="p-3 rounded-xl bg-white border border-amber-200/80">
+                        <p className="text-[11px] text-slate-600 leading-snug">{r.aspect}</p>
+                        <p className="font-display font-extrabold text-base text-sky-800 mt-1">
+                          Bobot {r.weight}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Step-by-Step Classroom Flow */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Rail: 4 Sequential Steps */}
@@ -637,18 +795,176 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             </div>
           )}
 
-          {/* STEP 2: Inti Materi Buku Ajar */}
+          {/* STEP 2: Inti Materi Buku Ajar & RPP */}
           {activeStep.stepId === 's2' && (
             <div className="space-y-5">
+              {/* Pertemuan 1 RPP Direct Materials: Video Pembelajaran, 10 Kosakata Gambar & Audio Bacaan Ustadz */}
+              {activeMeeting.id === 'p1' && activeMeeting.rppIdentity && (
+                <>
+                  {/* 1. Video Materi RPP (Arabiyyah Bayna Yadaik) */}
+                  {activeMeeting.rppIdentity.videoYoutubeId && (
+                    <div className="p-5 rounded-2xl bg-[#f8f7f2] border border-amber-200/90 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                          <Film className="w-4 h-4 text-amber-700" />
+                          <span>D. Video Materi Pembelajaran RPP</span>
+                        </span>
+                        {activeMeeting.rppIdentity.videoYoutubeUrl && (
+                          <a
+                            href={activeMeeting.rppIdentity.videoYoutubeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => !isGuru && void markSessionActivity('p1', 's2')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Buka di YouTube</span>
+                          </a>
+                        )}
+                      </div>
+
+                      {activeMeeting.rppIdentity.videoInstructionArabic && (
+                        <p
+                          dir="rtl"
+                          className="font-arabic text-xl font-bold text-slate-950 text-right leading-relaxed"
+                        >
+                          {activeMeeting.rppIdentity.videoInstructionArabic}
+                        </p>
+                      )}
+
+                      <div className="aspect-video w-full rounded-2xl overflow-hidden border border-slate-300 bg-slate-950">
+                        <iframe
+                          src={`https://www.youtube.com/embed/${activeMeeting.rppIdentity.videoYoutubeId}`}
+                          title="Video Pembelajaran Maharah Istima RPP"
+                          className="w-full h-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2. 10 Kosakata Bergambar RPP Halaman 2 */}
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display font-bold text-sm text-slate-900">
+                          10 Kosakata Inti Bergambar (RPP Hlm. 2)
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Klik setiap gambar kosakata untuk mendengarkan pelafalan Arab secara lambat &amp; jelas.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          speakArabic(
+                            rppKosakataItems.map((k) => k.arabic).join(' ، '),
+                            { speed: 'slow' }
+                          );
+                          if (!isGuru) void markSessionActivity('p1', 's2');
+                        }}
+                        className="px-3.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Putar Semua (10 Kata)</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      {rppKosakataItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            speakArabic(item.arabic, { speed: 'slow' });
+                            if (!isGuru) void markSessionActivity('p1', 's2');
+                          }}
+                          className="group p-2.5 rounded-2xl bg-[#FAF4E8] border border-amber-200/80 hover:border-sky-600 hover:shadow-sm transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
+                        >
+                          {item.imageUrl && (
+                            <div className="w-full h-20 rounded-xl overflow-hidden bg-white border border-amber-200/60">
+                              <img
+                                src={item.imageUrl}
+                                alt={item.meaning}
+                                className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                              />
+                            </div>
+                          )}
+                          <p dir="rtl" className="font-arabic text-lg font-bold text-slate-950 leading-tight pt-0.5">
+                            {item.arabic}
+                          </p>
+                          <p className="text-[11px] font-semibold text-sky-800 leading-tight line-clamp-2">
+                            {item.meaning}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 3. Audio Bacaan Ustadz Teks Penuh RPP Hlm. 4 */}
+                  {activeMeeting.istimaTest && (
+                    <div className="p-5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Headphones className="w-4 h-4 text-sky-700" />
+                          <h3 className="font-display font-bold text-sm text-slate-900">
+                            Audio Bacaan Teks RPP: {activeMeeting.istimaTest.titleArabic}
+                          </h3>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              speakArabic(activeMeeting.istimaTest!.fullTextArabic, { speed: 'slow' });
+                              if (!isGuru) void markSessionActivity('p1', 's2');
+                            }}
+                            className="px-3.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>Putar Audio Teks Penuh</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowIstimaText((v) => !v)}
+                            className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer hover:bg-slate-50"
+                          >
+                            {showIstimaText ? 'Sembunyikan Naskah' : 'Lihat Naskah & Arti'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-600">
+                        {isGuru
+                          ? 'Putar audio teks dua kali kepada siswa (sesuai langkah 2b–2c RPP) sebelum latihan kalimat rumpang & meringkas.'
+                          : 'Simak audio teks dengan teliti tanpa melihat naskah terlebih dahulu, lalu buka naskah jika perlu mencocokkan harakat.'}
+                      </p>
+
+                      {(showIstimaText || isGuru) && (
+                        <div className="p-4 rounded-2xl bg-white border border-sky-200 space-y-3">
+                          <p dir="rtl" className="font-arabic text-xl font-bold text-slate-950 text-right leading-[2.1]">
+                            {activeMeeting.istimaTest.fullTextArabic}
+                          </p>
+                          <p className="text-xs text-slate-600 border-t border-slate-100 pt-2 leading-relaxed">
+                            <strong className="text-slate-800">Terjemahan: </strong>
+                            {activeMeeting.istimaTest.fullTextIndo}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-sky-900 font-bold text-sm">
                   <BookOpen className="w-5 h-5 text-sky-700" />
                   <span>
-                    Modul Utama: {activeMeeting.maharahLabel} ({activeMeeting.pagesRef})
+                    Modul Buku Ajar Terkait: {activeMeeting.maharahLabel} ({activeMeeting.pagesRef})
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Buka modul buku ajar interaktif di bawah ini untuk mempraktikkan kosakata, dialog, bacaan berharakat, atau simulator kaidah sesuai panduan pertemuan. Setelah selesai belajar di modul, kembali ke halaman ini untuk melanjutkan ke Langkah 3.
+                  Buka modul buku ajar interaktif di bawah ini untuk memperdalam latihan kosakata (26 mufrodat flashcard 3D), dialog, bacaan berharakat, atau simulator kaidah.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -675,9 +991,86 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             </div>
           )}
 
-          {/* STEP 3: Aktivitas Interaktif & Game */}
+          {/* STEP 3: Aktivitas Interaktif, Latihan RPP & Game */}
           {activeStep.stepId === 's3' && (
             <div className="space-y-5">
+              {/* Pertemuan 1 RPP Page 4 Task: Ringkas Isi Teks & Cari Kosakata Sulit */}
+              {activeMeeting.id === 'p1' && activeMeeting.istimaTest && (
+                <form
+                  onSubmit={handleSaveRppTask}
+                  className="p-5 rounded-2xl bg-[#f8f7f2] border border-amber-300/80 space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                      Tugas Tes Maharah Istima&apos; (RPP Hlm. 4)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => speakArabic(activeMeeting.istimaTest!.fullTextArabic, { speed: 'slow' })}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-200/90 hover:bg-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Putar Ulang Bacaan</span>
+                    </button>
+                  </div>
+
+                  <p dir="rtl" className="font-arabic text-xl font-bold text-slate-950 text-right leading-relaxed">
+                    {activeMeeting.istimaTest.instructionArabic}
+                  </p>
+                  <p className="text-xs text-slate-600">{activeMeeting.istimaTest.instructionIndo}</p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-800">
+                        1. Kosakata Sulit &amp; Maknanya (المُفْرَدَاتُ الصَّعُوْبَةُ):
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={rppVocabInput}
+                        onChange={(e) => {
+                          setRppVocabInput(e.target.value);
+                          setRppSavedBanner(false);
+                        }}
+                        placeholder="Contoh: خَلَعْنَا = kami melepas, اتَّجَهْنَا = kami menuju, غَادَرْنَا = kami bertolak..."
+                        className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs text-slate-900 focus:outline-none focus:border-sky-600"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-800">
+                        2. Ringkasan Wacana Lisan (النَّتِيْجَةُ مِنْ هٰذَا النَّصِّ):
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={rppSummaryInput}
+                        onChange={(e) => {
+                          setRppSummaryInput(e.target.value);
+                          setRppSavedBanner(false);
+                        }}
+                        placeholder="Tuliskan ringkasan perjalanan umrah keluarga dari hari Kamis hingga pulang setelah sepekan di Madinah..."
+                        className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs text-slate-900 focus:outline-none focus:border-sky-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="submit"
+                      disabled={!rppSummaryInput.trim() && !rppVocabInput.trim()}
+                      className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{isGuru ? 'Simpan Contoh Jawaban' : 'Simpan Tugas Ringkasan (+15 XP)'}</span>
+                    </button>
+                    {rppSavedBanner && (
+                      <span className="text-xs font-bold text-emerald-700">
+                        Tugas ringkasan &amp; kosakata sulit tersimpan!
+                      </span>
+                    )}
+                  </div>
+                </form>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {activeMeeting.activityTabs.map((act) => (
                   <button
@@ -719,6 +1112,22 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             <div className="space-y-5">
               {isGuru && !teacherPreviewQuiz ? (
                 <div className="space-y-4">
+                  {activeMeeting.rubric && (
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-sky-900">
+                        Rubrik Penilaian RPP Pertemuan {activeMeeting.meetingNumber} (Total 100)
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs tabular-nums">
+                        {activeMeeting.rubric.map((r) => (
+                          <div key={r.aspect} className="p-2.5 rounded-xl bg-white border border-slate-200">
+                            <p className="text-[11px] text-slate-600 leading-snug">{r.aspect}</p>
+                            <p className="font-bold text-sky-800 mt-1">Bobot {r.weight}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h3 className="font-display font-extrabold text-base text-slate-900 flex items-center gap-2">

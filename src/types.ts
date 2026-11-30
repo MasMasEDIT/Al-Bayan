@@ -64,6 +64,12 @@ export interface PresentationSlide {
   meaning?: string;
   bulletPoints: string[];
   teacherNote: string;
+  imageGrid?: {
+    arabic: string;
+    transliteration: string;
+    meaning: string;
+    imageUrl: string;
+  }[];
 }
 
 export interface MeetingEvaluationQuestion {
@@ -87,6 +93,34 @@ export interface MeetingStepGuide {
   targetModuleLabel?: string;
 }
 
+export interface MeetingRppIdentity {
+  bidangStudi: string;
+  instansi: string;
+  kelasSemester: string;
+  tahunPelajaran: string;
+  pendekatan: string;
+  metode: string;
+  media: string[];
+  sumberAjar: string;
+  guruPengampu: string;
+  nip?: string;
+  kompetensiDasar: string[];
+  indikatorPencapaian: string[];
+  tujuanPembelajaran: string[];
+  videoYoutubeUrl?: string;
+  videoYoutubeId?: string;
+  videoInstructionArabic?: string;
+}
+
+export interface MeetingIstimaTest {
+  titleArabic: string;
+  instructionArabic: string;
+  instructionIndo: string;
+  fullTextArabic: string;
+  fullTextTrans: string;
+  fullTextIndo: string;
+}
+
 export interface MeetingCurriculum {
   id: PertemuanId;
   meetingNumber: number;
@@ -104,6 +138,9 @@ export interface MeetingCurriculum {
   steps: MeetingStepGuide[];
   slides: PresentationSlide[];
   evaluationQuiz: MeetingEvaluationQuestion[];
+  rppIdentity?: MeetingRppIdentity;
+  rubric?: { aspect: string; weight: number }[];
+  istimaTest?: MeetingIstimaTest;
 }
 
 export interface LessonProgress {

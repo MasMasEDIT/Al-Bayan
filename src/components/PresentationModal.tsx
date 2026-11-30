@@ -269,6 +269,35 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
             </div>
           )}
 
+          {/* Optional RPP Vocabulary Image Grid (Click any card to play audio) */}
+          {activeSlide.imageGrid && activeSlide.imageGrid.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {activeSlide.imageGrid.map((vocab) => (
+                <button
+                  key={vocab.arabic}
+                  type="button"
+                  onClick={() => speakArabic(vocab.arabic, { speed: 'slow' })}
+                  className="group p-2.5 rounded-2xl bg-[#FAF4E8] border border-amber-300/70 hover:border-sky-600 hover:shadow-md transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
+                  title={`Putar pelafalan ${vocab.arabic}`}
+                >
+                  <div className="w-full h-20 rounded-xl overflow-hidden bg-white border border-amber-200/70">
+                    <img
+                      src={vocab.imageUrl}
+                      alt={vocab.meaning}
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                    />
+                  </div>
+                  <p dir="rtl" className="font-arabic text-lg font-bold text-slate-950 leading-tight pt-0.5">
+                    {vocab.arabic}
+                  </p>
+                  <p className="text-[11px] font-semibold text-sky-900 leading-tight">
+                    {vocab.meaning}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Key Bullet Points */}
           {activeSlide.bulletPoints.length > 0 && (
             <ul className="space-y-3 pt-1">

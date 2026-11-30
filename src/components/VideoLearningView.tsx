@@ -767,12 +767,25 @@ export const VideoLearningView: React.FC = () => {
           <p className="text-xs text-slate-600">{BOOK_METADATA.page6Video.instructionIndo}</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <div className="sm:col-span-8 rounded-xl overflow-hidden border border-slate-300 bg-white">
-              <img
-                src={BOOK_METADATA.page6Video.thumbUrl}
-                alt={BOOK_METADATA.page6Video.title}
-                className="w-full h-44 object-cover"
-              />
+            <div className="sm:col-span-8 space-y-2">
+              <div className="rounded-xl overflow-hidden border border-slate-300 bg-white">
+                <img
+                  src={BOOK_METADATA.page6Video.thumbUrl}
+                  alt={BOOK_METADATA.page6Video.title}
+                  className="w-full h-44 object-cover"
+                />
+              </div>
+              {BOOK_METADATA.page6Video.youtubeUrl && (
+                <a
+                  href={BOOK_METADATA.page6Video.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Buka Video RPP di YouTube (Arabiyyah Bayna Yadaik)</span>
+                </a>
+              )}
             </div>
             <div className="sm:col-span-4 flex flex-col items-center justify-center text-center gap-2">
               <div className="w-32 h-32 rounded-xl overflow-hidden border border-amber-300 bg-white p-1 shadow-xs">

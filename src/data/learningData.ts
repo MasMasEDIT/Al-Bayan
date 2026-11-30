@@ -30,9 +30,11 @@ export const BOOK_METADATA = {
   page6Video: {
     thumbUrl: '/assets/buku-ajar/p6_video_thumb.jpg',
     qrUrl: '/assets/buku-ajar/p6_qr_scan.jpg',
+    youtubeUrl: 'https://youtu.be/-DZKalL3et0?si=JJBZDqdU07Kv2IfE',
+    youtubeId: '-DZKalL3et0',
     title: 'العربية بين يديك ١ · الوحدة ١٤: الحَجُّ وَالْعُمْرَةُ',
     duration: '3:50',
-    instructionArabic: 'اِسْتَمِعْ هٰذَا الْفِيْدِيُو ثُمَّ اُكْتُبْ مَا تَسْمَعُ مِنَ النَّتِيْجَةِ فِيْهِ',
+    instructionArabic: 'اِسْتَمِعْ إِلَى هٰذَا الْفِيْدِيُو ثُمَّ اُكْتُبْ مَا تَسْمَعُ مِنَ النَّتِيْجَةِ فِيْهِ',
     instructionIndo:
       'Simaklah video pembelajaran (Mufrodat, Percakapan & Latihan Soal) ini, lalu tuliskan hasil atau kosakata penting yang kamu dengar!',
   },
@@ -1689,24 +1691,26 @@ export const INITIAL_QUIZ_PRESETS = [
 export const TEACHER_SILABUS_DATA: TeacherSilabusItem[] = [
   {
     bab: 1,
-    maharah: "1. Maharah Istima' (Halaman 4-7)",
-    tema: "Istima': الحَجُّ وَالْعُمْرَةُ (Menyimak Teks & Audio Haji Umrah)",
+    maharah: "1. Maharah Istima' (RPP Pertemuan 1 · Hlm. 4–7)",
+    tema: "Istima': Al Hajj Wa Al Umratu (Keterampilan Mendengar)",
     temaArab: 'مَهَارَةُ الْاِسْتِمَاعِ',
-    tarkib: 'Mufrodat Tematik (يَصُوْمُ، يَشْعُرُ، يَعْتَمِرُ، يَطُوْفُ، أَشْوَاطٌ، مَقَامُ إِبْرَاهِيْمَ)',
-    alokasiWaktu: '2 Pertemuan (4 JP) • Buku Ajar Diko Saputra',
+    tarkib: '10 Kosakata Gambar RPP (أَيَّامُ الْعِيْدِ، يَعْتَمِرُ، يَشْعُرُ، يَصُوْمُ، حَوْلَ، يَطُوْفُ، مَقَامُ إِبْرَاهِيْمَ، سُرُوْرٌ، أَشْوَاطٌ، الْكَعْبَةُ)',
+    alokasiWaktu: "1 Pertemuan (2 x 45 Menit) • TP 2026/2027 • Metode Sam'iyyah Syafawiyyah",
     kompetensiDasar: [
-      'Menghargai perilaku jujur, disiplin, tanggung jawab, peduli, dan santun dalam berkomunikasi interpersonal selama proses pembelajaran.',
-      'Memahami dan mengidentifikasi struktur teks, bunyi, dan kata dari teks bertema Al Hajj Wa Al Umratu (Haji dan Umrah) secara tertulis maupun lisan.',
-      'Memperoleh informasi dari berbagai bentuk wacana lisan sederhana Al Hajj Wa Al Umratu secara tepat.',
+      'Menghargai perilaku jujur, disiplin, tanggung jawab, peduli, dan santun, dalam melakukan komunikasi interpersonal selama proses pembelajaran.',
+      'Memahami dan mengidentifikasi struktur teks, bunyi, kata dari teks yang berkaitan dengan judul teks Al Hajj Wa Al Umratu (Haji dan Umrah) baik secara tertulis maupun secara lisan.',
+      'Memperoleh informasi dari berbagai bentuk wacana lisan sederhana Al Hajj Wa Al Umratu (Haji dan Umrah) secara tepat.',
     ],
     indikator: [
-      'Mengenal sistem bunyi bahasa Arab baik pada tatanan huruf, kata, frasa maupun kalimat.',
-      'Menyebutkan kembali kata dan kalimat bahasa Arab yang berkaitan dengan Al Hajj Wa Al Umratu sesuai dengan apa yang disimak.',
-      'Melengkapi kosakata yang rumpang pada kalimat yang berkaitan dengan teks Al Hajj Wa Al Umratu dengan benar.',
-      'Menemukan makna kata yang berkaitan dengan teks Al Hajj Wa Al Umratu sesuai dengan audio/bacaan ustadz.',
+      'Mengenal sistem bunyi bahasa Arab baik pada tatanan huruf, kata, frase maupun kalimat.',
+      'Menyebutkan kembali kata, dan kalimat bahasa Arab yang berkaitan dengan Al Hajj Wa Al Umratu (Haji dan Umrah) dengan benar dan sesuai dengan apa yang disimak.',
+      'Melengkapi kosakata yang rumpang pada kalimat yang berkaitan dengan teks Al Hajj Wa Al Umratu (Haji dan Umrah) dengan benar dan sesuai dengan apa yang disimak.',
+      'Menemukan makna kata yang berkaitan dengan teks Al Hajj Wa Al Umratu (Haji dan Umrah) sesuai dengan apa yang disimak.',
     ],
-    materiPokok: 'Daftar Mufrodat hal. 5, simak video Al-Arabiyyah Baina Yadaik 1 Unit 14 hal. 6, dan simak bacaan ustadz teks "العمرة مع أسرتي" hal. 7.',
-    panduanAktivitas: 'Siswa menyimak pelafalan ustadz/audio AI pada Teks 1, mencatat kosakata sulit, lalu melengkapi latihan kata rumpang dan Game Tebak Cepat.',
+    materiPokok:
+      'Video Arabiyyah Bayna Yadaik 1 (youtu.be/-DZKalL3et0), 10 Kosakata bergambar RPP Hlm. 2, dan Tes Maharah Istima’ teks "العمرة مع أسرتي" (RPP Hlm. 4).',
+    panduanAktivitas:
+      'Pendekatan Kooperatif & Metode Sam’iyyah Syafawiyyah: Pendahuluan (10 mnt), Kegiatan Inti (45 mnt: guru membacakan teks & memutar audio PPT, siswa menyimak, mengisi kalimat rumpang, mencari kata sulit, meringkas teks secara acak), Penutup (5 mnt) & Tes Istima’ (Bobot Nilai: Sikap 10, Keterampilan 10, Bunyi 25, Makna Gambar 25, Ringkas Teks 30).',
   },
   {
     bab: 2,
