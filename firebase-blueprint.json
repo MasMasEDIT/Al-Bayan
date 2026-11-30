@@ -5,18 +5,20 @@
       "description": "User account information and general Arabic learning statistics for Siswa or Guru",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "description": "Unique Firebase user ID" },
-        "email": { "type": "string", "description": "User email address" },
-        "displayName": { "type": "string", "description": "User display name" },
-        "photoURL": { "type": "string", "description": "User avatar photo URL" },
+        "uid": { "type": "string", "maxLength": 128, "description": "Unique Firebase user ID" },
+        "email": { "type": "string", "maxLength": 200, "description": "User email address" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100, "description": "User display name" },
+        "photoURL": { "type": "string", "maxLength": 500, "description": "User avatar photo URL" },
         "role": { "type": "string", "enum": ["siswa", "guru"], "description": "User role: siswa (student) or guru (teacher)" },
-        "kelas": { "type": "string", "description": "Target class level, e.g. Kelas 10 Madrasah Aliyah" },
-        "schoolName": { "type": "string", "description": "Madrasah / School name" },
+        "kelas": { "type": "string", "maxLength": 100, "description": "Target class level, e.g. Kelas XII Madrasah Aliyah" },
+        "schoolName": { "type": "string", "maxLength": 120, "description": "Madrasah / School name" },
+        "joinedClassCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]*$", "description": "Active class code joined by student" },
+        "activeClassCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]*$", "description": "Currently selected class code managed by teacher" },
         "xp": { "type": "number", "description": "Total experience points earned" },
         "streak": { "type": "number", "description": "Current daily learning streak count" },
-        "level": { "type": "string", "description": "Current learning level (Pemula, Menengah, Mahir)" },
-        "updatedAt": { "type": "string", "description": "ISO timestamp of last activity update" },
-        "createdAt": { "type": "string", "description": "ISO timestamp of account creation" }
+        "level": { "type": "string", "maxLength": 50, "description": "Current learning level (Pemula, Menengah, Mahir)" },
+        "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last activity update" },
+        "createdAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of account creation" }
       },
       "required": ["uid", "email", "displayName", "role", "xp", "streak", "level", "createdAt"]
     },
@@ -25,12 +27,12 @@
       "description": "Progress tracking for specific Arabic learning lessons and modules",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Owner user ID" },
-        "lessonId": { "type": "string", "description": "Identifier of the completed lesson" },
-        "category": { "type": "string", "description": "Category of the lesson (mufrodat, qawaid, hiwar)" },
+        "userId": { "type": "string", "maxLength": 128, "description": "Owner user ID" },
+        "lessonId": { "type": "string", "maxLength": 128, "description": "Identifier of the completed lesson" },
+        "category": { "type": "string", "maxLength": 80, "description": "Category of the lesson (mufrodat, qawaid, hiwar, qiraah)" },
         "score": { "type": "number", "description": "Score achieved in the lesson practice" },
         "completed": { "type": "boolean", "description": "Whether the lesson is completed" },
-        "completedAt": { "type": "string", "description": "ISO timestamp of completion" }
+        "completedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of completion" }
       },
       "required": ["userId", "lessonId", "completed", "completedAt"]
     },
@@ -39,13 +41,13 @@
       "description": "Bookmarked Arabic words and vocabulary for quick revision",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Owner user ID" },
-        "wordId": { "type": "string", "description": "Unique word identifier" },
-        "arabic": { "type": "string", "description": "Arabic script of the word" },
-        "transliteration": { "type": "string", "description": "Latin pronunciation transliteration" },
-        "meaning": { "type": "string", "description": "Indonesian meaning of the word" },
-        "category": { "type": "string", "description": "Vocabulary category" },
-        "savedAt": { "type": "string", "description": "ISO timestamp when word was saved" }
+        "userId": { "type": "string", "maxLength": 128, "description": "Owner user ID" },
+        "wordId": { "type": "string", "maxLength": 128, "description": "Unique word identifier" },
+        "arabic": { "type": "string", "maxLength": 300, "description": "Arabic script of the word" },
+        "transliteration": { "type": "string", "maxLength": 300, "description": "Latin pronunciation transliteration" },
+        "meaning": { "type": "string", "maxLength": 300, "description": "Indonesian meaning of the word" },
+        "category": { "type": "string", "maxLength": 100, "description": "Vocabulary category" },
+        "savedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp when word was saved" }
       },
       "required": ["userId", "wordId", "arabic", "meaning", "savedAt"]
     },
@@ -54,22 +56,71 @@
       "description": "Records of Arabic quizzes taken by the user",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Owner user ID" },
-        "quizId": { "type": "string", "description": "Unique identifier of the quiz attempt" },
-        "quizTitle": { "type": "string", "description": "Title of the quiz" },
-        "category": { "type": "string", "description": "Quiz category" },
+        "userId": { "type": "string", "maxLength": 128, "description": "Owner user ID" },
+        "quizId": { "type": "string", "maxLength": 128, "description": "Unique identifier of the quiz attempt" },
+        "quizTitle": { "type": "string", "maxLength": 200, "description": "Title of the quiz" },
+        "category": { "type": "string", "maxLength": 120, "description": "Quiz category" },
         "score": { "type": "number", "description": "Number of correct answers" },
         "totalQuestions": { "type": "number", "description": "Total questions count" },
         "percentage": { "type": "number", "description": "Score percentage 0-100" },
-        "completedAt": { "type": "string", "description": "ISO timestamp of completion" }
+        "completedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of completion" }
       },
       "required": ["userId", "quizId", "quizTitle", "score", "totalQuestions", "percentage", "completedAt"]
+    },
+    "SessionProgress": {
+      "title": "4-Meeting Session Progress",
+      "description": "Personal student attendance, completed step IDs, evaluation score, and completion status for Pertemuan 1-4",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "description": "Owner user ID" },
+        "sessionId": { "type": "string", "enum": ["p1", "p2", "p3", "p4"], "description": "Pertemuan ID (p1-p4)" },
+        "attended": { "type": "boolean", "description": "Whether student recorded attendance for this meeting" },
+        "completedSteps": { "type": "array", "description": "Completed step IDs inside the meeting (max 4)" },
+        "quizTaken": { "type": "boolean", "description": "Whether the meeting evaluation quiz has been completed" },
+        "quizScore": { "type": "number", "description": "Evaluation score (0-100)" },
+        "completed": { "type": "boolean", "description": "Whether the meeting is marked finished" },
+        "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last session update" }
+      },
+      "required": ["userId", "sessionId", "attended", "completedSteps", "quizTaken", "quizScore", "completed", "updatedAt"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "Teacher-created class identified by a unique uppercase alphanumeric Class Code",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$", "description": "Unique uppercase class join code" },
+        "className": { "type": "string", "minLength": 2, "maxLength": 80, "description": "Display name of the class, e.g. XII Agama 1" },
+        "schoolName": { "type": "string", "maxLength": 120, "description": "Madrasah or school name" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Firebase UID of the owning teacher" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Display name of the teacher" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of class creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["classCode", "className", "teacherUid", "teacherName", "createdAt", "updatedAt"]
+    },
+    "ClassMember": {
+      "title": "Class Member Progress",
+      "description": "Synced student attendance, step progress, and evaluation scores across Pertemuan 1-4 inside a class (PII-free)",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128, "description": "Firebase UID of the student" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Denormalized teacher UID from parent class for secure list queries" },
+        "classCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$", "description": "Parent class code" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Student display name (no email PII)" },
+        "attendance": { "type": "object", "description": "Boolean attendance flags for p1, p2, p3, p4" },
+        "completedSteps": { "type": "object", "description": "Arrays of completed step IDs for p1, p2, p3, p4" },
+        "scores": { "type": "object", "description": "Numeric evaluation scores (0-100 or null) for p1, p2, p3, p4" },
+        "completedSessions": { "type": "object", "description": "Boolean completion checkmarks for p1, p2, p3, p4" },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when student joined class" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last synced progress" }
+      },
+      "required": ["studentUid", "teacherUid", "classCode", "displayName", "attendance", "completedSteps", "scores", "completedSessions", "joinedAt", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "User",
-      "description": "User profile and top-level stats"
+      "description": "User profile, top-level stats, and active/joined class code reference"
     },
     "/users/{userId}/progress/{progressId}": {
       "schema": "Progress",
@@ -82,6 +133,18 @@
     "/users/{userId}/quiz_results/{quizResultId}": {
       "schema": "QuizResult",
       "description": "Quiz attempts and performance history for this user"
+    },
+    "/users/{userId}/session_progress/{sessionId}": {
+      "schema": "SessionProgress",
+      "description": "4-meeting (Pertemuan 1-4) personal attendance, step checklist, and evaluation score"
+    },
+    "/classes/{classCode}": {
+      "schema": "Classroom",
+      "description": "Classroom metadata keyed by uppercase alphanumeric class code"
+    },
+    "/classes/{classCode}/members/{studentUid}": {
+      "schema": "ClassMember",
+      "description": "Per-student attendance, progress, and evaluation recap inside a classroom"
     }
   }
 }

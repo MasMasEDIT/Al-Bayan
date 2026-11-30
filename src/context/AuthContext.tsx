@@ -12,13 +12,28 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   deleteDoc,
   collection,
+  query,
+  where,
   onSnapshot,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
-import { UserProfile, UserRole, SavedWord, LessonProgress, QuizResult } from '../types';
+import {
+  UserProfile,
+  UserRole,
+  SavedWord,
+  LessonProgress,
+  QuizResult,
+  PertemuanId,
+  MeetingStepId,
+  SessionProgressRecord,
+  ClassroomRecord,
+  ClassMemberRecord,
+} from '../types';
 
 export interface RegisterPayload {
   name: string;
@@ -35,6 +50,39 @@ export interface EmailLoginPayload {
   role?: UserRole;
 }
 
+const SESSION_IDS: PertemuanId[] = ['p1', 'p2', 'p3', 'p4'];
+
+function createDefaultSessionRecord(userId: string, sessionId: PertemuanId): SessionProgressRecord {
+  return {
+    userId,
+    sessionId,
+    attended: false,
+    completedSteps: [],
+    quizTaken: false,
+    quizScore: 0,
+    completed: false,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function buildEmptySessionMap(userId: string): Record<PertemuanId, SessionProgressRecord> {
+  return {
+    p1: createDefaultSessionRecord(userId, 'p1'),
+    p2: createDefaultSessionRecord(userId, 'p2'),
+    p3: createDefaultSessionRecord(userId, 'p3'),
+    p4: createDefaultSessionRecord(userId, 'p4'),
+  };
+}
+
+function generateClassCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 3; i++) {
+    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return `HAJ${suffix}`;
+}
+
 interface AuthContextType {
   currentUser: User | null;
   userProfile: UserProfile | null;
@@ -43,6 +91,13 @@ interface AuthContextType {
   savedWords: SavedWord[];
   progressList: LessonProgress[];
   quizResults: QuizResult[];
+  sessionProgressMap: Record<PertemuanId, SessionProgressRecord>;
+  joinedClass: ClassroomRecord | null;
+  teacherClasses: ClassroomRecord[];
+  activeClassCode: string;
+  classMembers: ClassMemberRecord[];
+  classroomNotice: string | null;
+  clearClassroomNotice: () => void;
   loading: boolean;
   authSubmitting: boolean;
   loginError: string | null;
@@ -75,6 +130,28 @@ interface AuthContextType {
     totalQuestions: number;
     percentage: number;
   }) => Promise<void>;
+  createClassroom: (payload: {
+    className: string;
+    schoolName?: string;
+    customCode?: string;
+  }) => Promise<{ ok: boolean; classCode?: string; error?: string }>;
+  setActiveTeacherClass: (classCode: string) => Promise<void>;
+  joinClassByCode: (rawCode: string) => Promise<{ ok: boolean; className?: string; error?: string }>;
+  leaveJoinedClass: () => Promise<void>;
+  recordSessionAttendance: (sessionId: PertemuanId) => Promise<void>;
+  toggleSessionStep: (
+    sessionId: PertemuanId,
+    stepId: MeetingStepId,
+    forceState?: boolean
+  ) => Promise<void>;
+  recordSessionQuizScore: (
+    sessionId: PertemuanId,
+    scorePercent: number,
+    correctCount: number,
+    totalCount: number,
+    quizTitle: string
+  ) => Promise<void>;
+  toggleSessionCompleted: (sessionId: PertemuanId, completed: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -113,6 +190,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [savedWords, setSavedWords] = useState<SavedWord[]>([]);
   const [progressList, setProgressList] = useState<LessonProgress[]>([]);
   const [quizResults, setQuizResults] = useState<QuizResult[]>([]);
+  const [sessionProgressMap, setSessionProgressMap] = useState<
+    Record<PertemuanId, SessionProgressRecord>
+  >(() => buildEmptySessionMap(''));
+
+  const [joinedClass, setJoinedClass] = useState<ClassroomRecord | null>(null);
+  const [teacherClasses, setTeacherClasses] = useState<ClassroomRecord[]>([]);
+  const [activeClassCode, setActiveClassCode] = useState<string>('');
+  const [classMembers, setClassMembers] = useState<ClassMemberRecord[]>([]);
+  const [classroomNotice, setClassroomNotice] = useState<string | null>(null);
+
   const [loading, setLoading] = useState<boolean>(true);
   const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -124,6 +211,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const clearLoginError = () => setLoginError(null);
+  const clearClassroomNotice = () => setClassroomNotice(null);
+
+  const logNonFatalClassroomError = (err: unknown, op: OperationType, path: string) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[Classroom Firestore ${op}] ${path}:`, msg);
+    if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+      setClassroomNotice(
+        'Sinkronisasi Kode Kelas menunggu pembaruan aturan keamanan Firestore (firestore.rules) di Firebase Console project al-bayan-cb84f. Progres belajar pribadi tetap tersimpan aman.'
+      );
+    }
+  };
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
@@ -133,7 +231,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (user) {
         setLoginError(null);
-        // Wait briefly if email registration is actively writing initial profile
+        setClassroomNotice(null);
         if (isRegisteringRef.current) {
           setLoading(false);
           return;
@@ -184,6 +282,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setSavedWords([]);
           setProgressList([]);
           setQuizResults([]);
+          setSessionProgressMap(buildEmptySessionMap(''));
+          setJoinedClass(null);
+          setTeacherClasses([]);
+          setActiveClassCode('');
+          setClassMembers([]);
+          setClassroomNotice(null);
         });
       }
       setLoading(false);
@@ -192,7 +296,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribeAuth();
   }, []);
 
-  // Real-time listeners for authenticated user's profile and subcollections
+  // Real-time listeners for authenticated user's profile and personal subcollections
   useEffect(() => {
     if (!currentUser) return;
 
@@ -264,13 +368,136 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
 
+    const sessionColPath = `users/${currentUser.uid}/session_progress`;
+    const unsubSessions = onSnapshot(
+      collection(db, 'users', currentUser.uid, 'session_progress'),
+      (snapshot) => {
+        const nextMap = buildEmptySessionMap(currentUser.uid);
+        snapshot.forEach((d) => {
+          const data = d.data() as SessionProgressRecord;
+          if (SESSION_IDS.includes(data.sessionId)) {
+            nextMap[data.sessionId] = data;
+          }
+        });
+        startTransition(() => {
+          setSessionProgressMap(nextMap);
+        });
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, sessionColPath);
+      }
+    );
+
     return () => {
       unsubProfile();
       unsubWords();
       unsubProgress();
       unsubQuiz();
+      unsubSessions();
     };
   }, [currentUser]);
+
+  // Listen to student's joined classroom metadata (if joinedClassCode exists)
+  useEffect(() => {
+    const code = userProfile?.joinedClassCode?.trim().toUpperCase();
+    if (!currentUser || !code) {
+      setJoinedClass(null);
+      return;
+    }
+
+    let cancelled = false;
+    const classPath = `classes/${code}`;
+    getDoc(doc(db, 'classes', code))
+      .then((snap) => {
+        if (cancelled) return;
+        if (snap.exists()) {
+          setJoinedClass(snap.data() as ClassroomRecord);
+        } else {
+          setJoinedClass(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          logNonFatalClassroomError(err, OperationType.GET, classPath);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, userProfile?.joinedClassCode]);
+
+  // Listen to teacher's classrooms (only when role === 'guru')
+  useEffect(() => {
+    if (!currentUser || userProfile?.role !== 'guru') {
+      setTeacherClasses([]);
+      setActiveClassCode('');
+      setClassMembers([]);
+      return;
+    }
+
+    const q = query(collection(db, 'classes'), where('teacherUid', '==', currentUser.uid));
+    const unsubClasses = onSnapshot(
+      q,
+      (snapshot) => {
+        const list: ClassroomRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ClassroomRecord);
+        });
+        startTransition(() => {
+          setTeacherClasses(list);
+          const preferred = userProfile?.activeClassCode;
+          if (preferred && list.some((c) => c.classCode === preferred)) {
+            setActiveClassCode(preferred);
+          } else if (list.length > 0) {
+            setActiveClassCode((prev) =>
+              prev && list.some((c) => c.classCode === prev) ? prev : list[0].classCode
+            );
+          } else {
+            setActiveClassCode('');
+          }
+        });
+      },
+      (error) => {
+        logNonFatalClassroomError(error, OperationType.LIST, 'classes');
+      }
+    );
+
+    return () => unsubClasses();
+  }, [currentUser, userProfile?.role, userProfile?.activeClassCode]);
+
+  // Real-time listener for members of teacher's active classroom
+  useEffect(() => {
+    if (!currentUser || userProfile?.role !== 'guru' || !activeClassCode) {
+      setClassMembers([]);
+      return;
+    }
+
+    const membersPath = `classes/${activeClassCode}/members`;
+    const membersQuery = query(
+      collection(db, 'classes', activeClassCode, 'members'),
+      where('teacherUid', '==', currentUser.uid)
+    );
+
+    const unsubMembers = onSnapshot(
+      membersQuery,
+      (snapshot) => {
+        const list: ClassMemberRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ClassMemberRecord);
+        });
+        list.sort((a, b) => a.displayName.localeCompare(b.displayName, 'id'));
+        startTransition(() => {
+          setClassMembers(list);
+        });
+      },
+      (error) => {
+        logNonFatalClassroomError(error, OperationType.LIST, membersPath);
+      }
+    );
+
+    return () => unsubMembers();
+  }, [currentUser, userProfile?.role, activeClassCode]);
 
   // Create new account (Siswa / Guru) via Firebase Email & Password
   const registerWithEmail = async ({
@@ -287,8 +514,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isRegisteringRef.current = true;
 
     try {
-      const cleanName = name.trim();
-      const cleanEmail = email.trim();
+      const cleanName = name.trim().slice(0, 100);
+      const cleanEmail = email.trim().slice(0, 200);
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
 
       await updateProfile(cred.user, {
@@ -302,9 +529,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         photoURL: '',
         role,
         kelas:
-          kelas?.trim() ||
-          (role === 'guru' ? 'Guru Pengampu Bahasa Arab MA' : 'Kelas XII Madrasah Aliyah'),
-        schoolName: schoolName?.trim() || 'Madrasah Aliyah',
+          (kelas?.trim() ||
+            (role === 'guru' ? 'Guru Pengampu Bahasa Arab MA' : 'Kelas XII Madrasah Aliyah')).slice(
+            0,
+            100
+          ),
+        schoolName: (schoolName?.trim() || 'Madrasah Aliyah').slice(0, 120),
         xp: role === 'guru' ? 200 : 50,
         streak: 1,
         level: role === 'guru' ? 'Mahir' : 'Pemula',
@@ -379,9 +609,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const newProf: UserProfile = {
             uid: cred.user.uid,
             email: cred.user.email || '',
-            displayName:
+            displayName: (
               cred.user.displayName ||
-              (chosenRole === 'guru' ? 'Guru Bahasa Arab MA' : 'Siswa Madrasah Aliyah'),
+              (chosenRole === 'guru' ? 'Guru Bahasa Arab MA' : 'Siswa Madrasah Aliyah')
+            ).slice(0, 100),
             photoURL: cred.user.photoURL || '',
             role: chosenRole,
             kelas:
@@ -446,7 +677,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const awardXP = async (amount: number) => {
-    if (!currentUser || !userProfile) return;
+    if (!currentUser || !userProfile || amount <= 0) return;
     const userDocPath = `users/${currentUser.uid}`;
     try {
       const newXP = (userProfile.xp || 0) + amount;
@@ -480,10 +711,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const payload: SavedWord = {
         userId: currentUser.uid,
         wordId: word.wordId,
-        arabic: word.arabic,
-        transliteration: word.transliteration || '',
-        meaning: word.meaning,
-        category: word.category || 'Mufrodat Haji & Umrah',
+        arabic: word.arabic.slice(0, 300),
+        transliteration: (word.transliteration || '').slice(0, 300),
+        meaning: word.meaning.slice(0, 300),
+        category: (word.category || 'Mufrodat Haji & Umrah').slice(0, 100),
         savedAt: new Date().toISOString(),
       };
       await setDoc(doc(db, 'users', currentUser.uid, 'saved_words', word.wordId), payload);
@@ -511,11 +742,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!currentUser) return;
     const path = `users/${currentUser.uid}/progress/${progress.lessonId}`;
     try {
+      const clampedScore = Math.max(0, Math.min(100, Math.round(progress.score)));
       const payload: LessonProgress = {
         userId: currentUser.uid,
         lessonId: progress.lessonId,
-        category: progress.category,
-        score: progress.score,
+        category: progress.category.slice(0, 80),
+        score: clampedScore,
         completed: progress.completed,
         completedAt: new Date().toISOString(),
       };
@@ -537,22 +769,438 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!currentUser) return;
     const path = `users/${currentUser.uid}/quiz_results/${quiz.quizId}`;
     try {
+      const clampedPct = Math.max(0, Math.min(100, Math.round(quiz.percentage)));
       const payload: QuizResult = {
         userId: currentUser.uid,
         quizId: quiz.quizId,
-        quizTitle: quiz.quizTitle,
-        category: quiz.category || 'Haji & Umrah MA',
-        score: quiz.score,
-        totalQuestions: quiz.totalQuestions,
-        percentage: quiz.percentage,
+        quizTitle: quiz.quizTitle.slice(0, 200),
+        category: (quiz.category || 'Haji & Umrah MA').slice(0, 120),
+        score: Math.max(0, Math.min(100, quiz.score)),
+        totalQuestions: Math.max(1, Math.min(100, quiz.totalQuestions)),
+        percentage: clampedPct,
         completedAt: new Date().toISOString(),
       };
       await setDoc(doc(db, 'users', currentUser.uid, 'quiz_results', quiz.quizId), payload);
-      const earnedXP = Math.round(quiz.percentage / 2);
+      const earnedXP = Math.round(clampedPct / 2);
       await awardXP(earnedXP);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, path);
     }
+  };
+
+  // ==================== CLASSROOM MANAGEMENT & 4-MEETING SYNC ====================
+  const syncMemberProgressToClass = async (
+    nextMap: Record<PertemuanId, SessionProgressRecord>
+  ) => {
+    if (!currentUser || !userProfile?.joinedClassCode) return;
+    const code = userProfile.joinedClassCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,10}$/.test(code)) return;
+
+    const memberPath = `classes/${code}/members/${currentUser.uid}`;
+    try {
+      const memberRef = doc(db, 'classes', code, 'members', currentUser.uid);
+      const snap = await getDoc(memberRef);
+
+      const attendance = {
+        p1: nextMap.p1.attended,
+        p2: nextMap.p2.attended,
+        p3: nextMap.p3.attended,
+        p4: nextMap.p4.attended,
+      };
+      const completedSteps = {
+        p1: nextMap.p1.completedSteps.slice(0, 4),
+        p2: nextMap.p2.completedSteps.slice(0, 4),
+        p3: nextMap.p3.completedSteps.slice(0, 4),
+        p4: nextMap.p4.completedSteps.slice(0, 4),
+      };
+      const scores = {
+        p1: nextMap.p1.quizTaken ? nextMap.p1.quizScore : null,
+        p2: nextMap.p2.quizTaken ? nextMap.p2.quizScore : null,
+        p3: nextMap.p3.quizTaken ? nextMap.p3.quizScore : null,
+        p4: nextMap.p4.quizTaken ? nextMap.p4.quizScore : null,
+      };
+      const completedSessions = {
+        p1: nextMap.p1.completed,
+        p2: nextMap.p2.completed,
+        p3: nextMap.p3.completed,
+        p4: nextMap.p4.completed,
+      };
+
+      const safeName = (userProfile.displayName || currentUser.displayName || 'Siswa MA').slice(
+        0,
+        80
+      );
+
+      if (snap.exists()) {
+        await updateDoc(memberRef, {
+          displayName: safeName,
+          attendance,
+          completedSteps,
+          scores,
+          completedSessions,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const classSnap = await getDoc(doc(db, 'classes', code));
+        if (!classSnap.exists()) return;
+        const classData = classSnap.data() as ClassroomRecord;
+        await setDoc(memberRef, {
+          studentUid: currentUser.uid,
+          teacherUid: classData.teacherUid,
+          classCode: code,
+          displayName: safeName,
+          attendance,
+          completedSteps,
+          scores,
+          completedSessions,
+          joinedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (err) {
+      logNonFatalClassroomError(err, OperationType.WRITE, memberPath);
+    }
+  };
+
+  const createClassroom = async ({
+    className,
+    schoolName,
+    customCode,
+  }: {
+    className: string;
+    schoolName?: string;
+    customCode?: string;
+  }): Promise<{ ok: boolean; classCode?: string; error?: string }> => {
+    if (!currentUser || !userProfile) {
+      return { ok: false, error: 'Silakan masuk terlebih dahulu.' };
+    }
+
+    const cleanName = className.trim().slice(0, 80);
+    if (cleanName.length < 2) {
+      return { ok: false, error: 'Nama kelas minimal 2 karakter (misalnya: XII Agama 1).' };
+    }
+
+    let code = customCode
+      ? customCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
+      : generateClassCode();
+
+    if (code.length < 4) {
+      return { ok: false, error: 'Kode kelas minimal 4 karakter huruf/angka.' };
+    }
+
+    try {
+      // Ensure uniqueness if auto-generated
+      if (!customCode) {
+        let attempts = 0;
+        while (attempts < 4) {
+          const existingSnap = await getDoc(doc(db, 'classes', code));
+          if (!existingSnap.exists()) break;
+          code = generateClassCode();
+          attempts++;
+        }
+      } else {
+        const existingSnap = await getDoc(doc(db, 'classes', code));
+        if (existingSnap.exists()) {
+          return { ok: false, error: `Kode kelas "${code}" sudah digunakan. Pilih kode lain.` };
+        }
+      }
+
+      const payload = {
+        classCode: code,
+        className: cleanName,
+        schoolName: (schoolName?.trim() || userProfile.schoolName || 'Madrasah Aliyah').slice(
+          0,
+          120
+        ),
+        teacherUid: currentUser.uid,
+        teacherName: (userProfile.displayName || 'Guru Bahasa Arab').slice(0, 80),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      await setDoc(doc(db, 'classes', code), payload);
+
+      const updatedProfile: UserProfile = {
+        ...userProfile,
+        activeClassCode: code,
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(doc(db, 'users', currentUser.uid), updatedProfile);
+      setUserProfile(updatedProfile);
+      setActiveClassCode(code);
+      setClassroomNotice(null);
+
+      return { ok: true, classCode: code };
+    } catch (err: any) {
+      logNonFatalClassroomError(err, OperationType.CREATE, `classes/${code}`);
+      return {
+        ok: false,
+        error:
+          err?.message?.toLowerCase().includes('permission')
+            ? 'Gagal membuat kelas karena aturan Firestore untuk koleksi classes belum aktif di Firebase Console.'
+            : err?.message || 'Gagal membuat kelas baru.',
+      };
+    }
+  };
+
+  const setActiveTeacherClass = async (classCode: string) => {
+    const clean = classCode.trim().toUpperCase();
+    setActiveClassCode(clean);
+    if (!currentUser || !userProfile) return;
+    try {
+      const updatedProfile: UserProfile = {
+        ...userProfile,
+        activeClassCode: clean,
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(doc(db, 'users', currentUser.uid), updatedProfile);
+      setUserProfile(updatedProfile);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+    }
+  };
+
+  const joinClassByCode = async (
+    rawCode: string
+  ): Promise<{ ok: boolean; className?: string; error?: string }> => {
+    if (!currentUser || !userProfile) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+
+    const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+      return {
+        ok: false,
+        error: 'Kode kelas harus 4–10 karakter huruf kapital atau angka (contoh: HAJ401).',
+      };
+    }
+
+    try {
+      const classSnap = await getDoc(doc(db, 'classes', code));
+      if (!classSnap.exists()) {
+        return {
+          ok: false,
+          error: `Kelas dengan kode "${code}" tidak ditemukan. Periksa kembali kode dari guru Anda.`,
+        };
+      }
+
+      const classData = classSnap.data() as ClassroomRecord;
+      const memberRef = doc(db, 'classes', code, 'members', currentUser.uid);
+      const memberSnap = await getDoc(memberRef);
+
+      const safeName = (userProfile.displayName || currentUser.displayName || 'Siswa MA').slice(
+        0,
+        80
+      );
+
+      const attendance = {
+        p1: sessionProgressMap.p1.attended,
+        p2: sessionProgressMap.p2.attended,
+        p3: sessionProgressMap.p3.attended,
+        p4: sessionProgressMap.p4.attended,
+      };
+      const completedSteps = {
+        p1: sessionProgressMap.p1.completedSteps.slice(0, 4),
+        p2: sessionProgressMap.p2.completedSteps.slice(0, 4),
+        p3: sessionProgressMap.p3.completedSteps.slice(0, 4),
+        p4: sessionProgressMap.p4.completedSteps.slice(0, 4),
+      };
+      const scores = {
+        p1: sessionProgressMap.p1.quizTaken ? sessionProgressMap.p1.quizScore : null,
+        p2: sessionProgressMap.p2.quizTaken ? sessionProgressMap.p2.quizScore : null,
+        p3: sessionProgressMap.p3.quizTaken ? sessionProgressMap.p3.quizScore : null,
+        p4: sessionProgressMap.p4.quizTaken ? sessionProgressMap.p4.quizScore : null,
+      };
+      const completedSessions = {
+        p1: sessionProgressMap.p1.completed,
+        p2: sessionProgressMap.p2.completed,
+        p3: sessionProgressMap.p3.completed,
+        p4: sessionProgressMap.p4.completed,
+      };
+
+      if (memberSnap.exists()) {
+        await updateDoc(memberRef, {
+          displayName: safeName,
+          attendance,
+          completedSteps,
+          scores,
+          completedSessions,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(memberRef, {
+          studentUid: currentUser.uid,
+          teacherUid: classData.teacherUid,
+          classCode: code,
+          displayName: safeName,
+          attendance,
+          completedSteps,
+          scores,
+          completedSessions,
+          joinedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const updatedProfile: UserProfile = {
+        ...userProfile,
+        joinedClassCode: code,
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(doc(db, 'users', currentUser.uid), updatedProfile);
+      setUserProfile(updatedProfile);
+      setJoinedClass(classData);
+      setClassroomNotice(null);
+
+      return { ok: true, className: classData.className };
+    } catch (err: any) {
+      logNonFatalClassroomError(err, OperationType.WRITE, `classes/${code}/members`);
+      return {
+        ok: false,
+        error:
+          err?.message?.toLowerCase().includes('permission')
+            ? 'Akses kelas menunggu pembaruan firestore.rules di Firebase Console project al-bayan-cb84f.'
+            : err?.message || 'Gagal bergabung ke kelas.',
+      };
+    }
+  };
+
+  const leaveJoinedClass = async () => {
+    if (!currentUser || !userProfile) return;
+    try {
+      const updatedProfile: UserProfile = {
+        ...userProfile,
+        joinedClassCode: '',
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(doc(db, 'users', currentUser.uid), updatedProfile);
+      setUserProfile(updatedProfile);
+      setJoinedClass(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+    }
+  };
+
+  const writeSessionProgress = async (
+    sessionId: PertemuanId,
+    nextRecord: SessionProgressRecord
+  ) => {
+    if (!currentUser) return;
+    const path = `users/${currentUser.uid}/session_progress/${sessionId}`;
+    try {
+      await setDoc(doc(db, 'users', currentUser.uid, 'session_progress', sessionId), nextRecord);
+      const nextMap = {
+        ...sessionProgressMap,
+        [sessionId]: nextRecord,
+      };
+      setSessionProgressMap(nextMap);
+      await syncMemberProgressToClass(nextMap);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, path);
+    }
+  };
+
+  const recordSessionAttendance = async (sessionId: PertemuanId) => {
+    if (!currentUser) return;
+    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const stepsSet = new Set<MeetingStepId>(current.completedSteps);
+    stepsSet.add('s1');
+    const wasAttended = current.attended;
+
+    const nextRecord: SessionProgressRecord = {
+      ...current,
+      userId: currentUser.uid,
+      sessionId,
+      attended: true,
+      completedSteps: Array.from(stepsSet).slice(0, 4),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await writeSessionProgress(sessionId, nextRecord);
+    if (!wasAttended) {
+      await awardXP(10);
+    }
+  };
+
+  const toggleSessionStep = async (
+    sessionId: PertemuanId,
+    stepId: MeetingStepId,
+    forceState?: boolean
+  ) => {
+    if (!currentUser) return;
+    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const exists = current.completedSteps.includes(stepId);
+    const shouldComplete = forceState !== undefined ? forceState : !exists;
+
+    let nextSteps: MeetingStepId[];
+    if (shouldComplete) {
+      nextSteps = exists ? current.completedSteps : [...current.completedSteps, stepId];
+    } else {
+      nextSteps = current.completedSteps.filter((s) => s !== stepId);
+    }
+
+    const nextRecord: SessionProgressRecord = {
+      ...current,
+      userId: currentUser.uid,
+      sessionId,
+      attended: stepId === 's1' && shouldComplete ? true : current.attended,
+      completedSteps: nextSteps.slice(0, 4),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await writeSessionProgress(sessionId, nextRecord);
+    if (shouldComplete && !exists) {
+      await awardXP(10);
+    }
+  };
+
+  const recordSessionQuizScore = async (
+    sessionId: PertemuanId,
+    scorePercent: number,
+    correctCount: number,
+    totalCount: number,
+    quizTitle: string
+  ) => {
+    if (!currentUser) return;
+    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
+    const stepsSet = new Set<MeetingStepId>(current.completedSteps);
+    stepsSet.add('s4');
+
+    const nextRecord: SessionProgressRecord = {
+      ...current,
+      userId: currentUser.uid,
+      sessionId,
+      attended: true,
+      completedSteps: Array.from(stepsSet).slice(0, 4),
+      quizTaken: true,
+      quizScore: Math.max(current.quizTaken ? current.quizScore : 0, clampedScore),
+      completed: true,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await writeSessionProgress(sessionId, nextRecord);
+    await recordQuizResult({
+      quizId: `meeting_${sessionId}_${Date.now()}`,
+      quizTitle,
+      category: `Evaluasi ${sessionId.toUpperCase()}`,
+      score: correctCount,
+      totalQuestions: totalCount,
+      percentage: clampedScore,
+    });
+  };
+
+  const toggleSessionCompleted = async (sessionId: PertemuanId, completed: boolean) => {
+    if (!currentUser) return;
+    const current = sessionProgressMap[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
+    const nextRecord: SessionProgressRecord = {
+      ...current,
+      userId: currentUser.uid,
+      sessionId,
+      completed,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeSessionProgress(sessionId, nextRecord);
   };
 
   return (
@@ -565,6 +1213,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         savedWords,
         progressList,
         quizResults,
+        sessionProgressMap,
+        joinedClass,
+        teacherClasses,
+        activeClassCode,
+        classMembers,
+        classroomNotice,
+        clearClassroomNotice,
         loading,
         authSubmitting,
         loginError,
@@ -579,6 +1234,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         removeWordFromFirestore,
         recordLessonProgress,
         recordQuizResult,
+        createClassroom,
+        setActiveTeacherClass,
+        joinClassByCode,
+        leaveJoinedClass,
+        recordSessionAttendance,
+        toggleSessionStep,
+        recordSessionQuizScore,
+        toggleSessionCompleted,
       }}
     >
       {children}

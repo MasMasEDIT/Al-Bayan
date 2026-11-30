@@ -1,5 +1,8 @@
 export type UserRole = 'siswa' | 'guru';
 
+export type PertemuanId = 'p1' | 'p2' | 'p3' | 'p4';
+export type MeetingStepId = 's1' | 's2' | 's3' | 's4';
+
 export interface UserProfile {
   uid: string;
   email: string;
@@ -8,11 +11,99 @@ export interface UserProfile {
   role: UserRole;
   kelas?: string;
   schoolName?: string;
+  joinedClassCode?: string;
+  activeClassCode?: string;
   xp: number;
   streak: number;
   level: string;
   updatedAt?: string;
   createdAt: string;
+}
+
+export interface SessionProgressRecord {
+  userId: string;
+  sessionId: PertemuanId;
+  attended: boolean;
+  completedSteps: MeetingStepId[];
+  quizTaken: boolean;
+  quizScore: number;
+  completed: boolean;
+  updatedAt: string;
+}
+
+export interface ClassroomRecord {
+  classCode: string;
+  className: string;
+  schoolName?: string;
+  teacherUid: string;
+  teacherName: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ClassMemberRecord {
+  studentUid: string;
+  teacherUid: string;
+  classCode: string;
+  displayName: string;
+  attendance: Record<PertemuanId, boolean>;
+  completedSteps: Record<PertemuanId, MeetingStepId[]>;
+  scores: Record<PertemuanId, number | null>;
+  completedSessions: Record<PertemuanId, boolean>;
+  joinedAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface PresentationSlide {
+  id: string;
+  stepLabel: string;
+  title: string;
+  subtitle: string;
+  arabic?: string;
+  transliteration?: string;
+  meaning?: string;
+  bulletPoints: string[];
+  teacherNote: string;
+}
+
+export interface MeetingEvaluationQuestion {
+  id: number;
+  question: string;
+  arabicPhrase?: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface MeetingStepGuide {
+  stepId: MeetingStepId;
+  stepNumber: number;
+  phaseLabel: string;
+  title: string;
+  duration: string;
+  studentInstruction: string;
+  teacherInstruction: string;
+  targetModuleTab?: string;
+  targetModuleLabel?: string;
+}
+
+export interface MeetingCurriculum {
+  id: PertemuanId;
+  meetingNumber: number;
+  maharahLabel: string;
+  maharahArabic: string;
+  title: string;
+  pagesRef: string;
+  duration: string;
+  objective: string;
+  apersepsiArabic: string;
+  apersepsiTrans: string;
+  apersepsiMeaning: string;
+  primaryTab: string;
+  activityTabs: { tab: string; label: string; desc: string }[];
+  steps: MeetingStepGuide[];
+  slides: PresentationSlide[];
+  evaluationQuiz: MeetingEvaluationQuestion[];
 }
 
 export interface LessonProgress {

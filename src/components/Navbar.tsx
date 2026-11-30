@@ -11,6 +11,7 @@ import {
   BotMessageSquare,
   Award,
   Bookmark,
+  Calendar,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -24,6 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
 
   const topLinks = [
     { id: 'dashboard', label: 'Beranda', icon: LayoutGrid },
+    { id: 'meetings', label: '4 Pertemuan', icon: Calendar },
     { id: 'tutor', label: 'Ustadz AI', icon: BotMessageSquare },
     { id: 'quiz', label: 'Kuis', icon: Award },
     { id: 'saved', label: 'Kamus', icon: Bookmark },

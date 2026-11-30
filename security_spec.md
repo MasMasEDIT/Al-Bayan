@@ -1,26 +1,24 @@
-# Security Specification: Arabic Learning Web Application
+# Security Specification: Al-Bayan Classroom (4-Meeting Platform)
 
 ## 1. Data Invariants
-1. **User Identity Invariant**: Documents in `/users/{userId}` can only be created, read, or modified by the authenticated user whose `request.auth.uid == userId`.
-2. **Subcollection Isolation**: All subcollections (`progress`, `saved_words`, `quiz_results`) strictly belong to the parent `{userId}`. `request.auth.uid` must match `{userId}` on all operations.
-3. **Payload Owner Consistency**: Any `userId` field inside document data must strictly match `request.auth.uid`.
-4. **No Blanket Access**: Unauthenticated users (`request.auth == null`) are strictly denied all read and write operations.
-5. **ID Hardening**: All IDs (`userId`, `progressId`, `savedWordId`, `quizResultId`) must be valid alphanumeric strings of maximum 128 characters.
-6. **Immutable Fields**: `uid` and `createdAt` in `/users/{userId}` cannot be modified after document creation.
+1. **User Identity Invariant**: Documents in `/users/{userId}` and its subcollections (`progress`, `saved_words`, `quiz_results`, `session_progress`) can only be accessed by the authenticated owner (`request.auth.uid == userId`).
+2. **No Blanket Reads or User Scraping**: Unauthenticated users are strictly denied; authenticated users cannot `list` `/users` or `/classes` without owning the documents.
+3. **Classroom Ownership Invariant**: Only the authenticated creator (`teacherUid == request.auth.uid`) can update, delete, or list their own `/classes/{classCode}` documents.
+4. **Master Gate & Denormalized Teacher Sync**: Creating `/classes/{classCode}/members/{studentUid}` requires `exists(/classes/{classCode})` and strictly enforces `incoming().teacherUid == get(/classes/{classCode}).data.teacherUid` and `incoming().studentUid == request.auth.uid`.
+5. **PII Isolation**: Class member documents never store student `email` or personal credentials—only `displayName`, `attendance`, `completedSteps`, `scores`, and `completedSessions`.
+6. **Immutable Fields & Temporal Integrity**: `uid`/`createdAt` on users, `teacherUid`/`classCode`/`createdAt` on classrooms, and `studentUid`/`teacherUid`/`classCode`/`joinedAt` on class members are immutable. Classroom and member server timestamps strictly match `request.time`.
+7. **Strict Validation Blueprints & Array Bounds**: Every entity enforces `keys().hasAll(...) && keys().hasOnly(...)`, string `.size()` limits, score range `0..100`, and `completedSteps` arrays bounded to `<= 4` items.
 
 ## 2. The "Dirty Dozen" Payloads (Must be REJECTED)
-1. **Unauthenticated Read**: Anonymous request to `/users/user_123` -> PERMISSION_DENIED.
-2. **Cross-User Profile Read**: User `alice_1` reading `/users/bob_2` -> PERMISSION_DENIED.
-3. **Cross-User Profile Write**: User `alice_1` writing to `/users/bob_2` -> PERMISSION_DENIED.
-4. **Identity Spoofing on Create**: User `alice_1` creating `/users/alice_1` with payload `{ uid: 'bob_2' }` -> PERMISSION_DENIED.
-5. **Overlength ID Injection**: Path with 1KB string ID `/users/$(massive_junk_string)` -> PERMISSION_DENIED.
-6. **Cross-User Progress Write**: User `alice_1` writing to `/users/bob_2/progress/lesson_1` -> PERMISSION_DENIED.
-7. **Cross-User Progress Read**: User `alice_1` reading `/users/bob_2/progress/lesson_1` -> PERMISSION_DENIED.
-8. **Shadow Field Injection**: Writing unlisted arbitrary fields into `/users/{userId}/saved_words/{id}` -> PERMISSION_DENIED.
-9. **Negative Score Poisoning**: Progress record with negative score `< 0` or NaN -> PERMISSION_DENIED.
-10. **Immutable Field Tampering**: User trying to change their immutable `createdAt` timestamp -> PERMISSION_DENIED.
-11. **Cross-User Vocabulary Bookmark**: User `alice_1` attempting to delete or modify `/users/bob_2/saved_words/word_1` -> PERMISSION_DENIED.
-12. **Blanket Query Scraping**: Attempting collectionGroup or unscoped query across all users' quiz results -> PERMISSION_DENIED.
-
-## 3. Test Runner Design
-Any test harness running against the Firestore emulator must verify that requests 1-12 fail with `PERMISSION_DENIED` and valid authenticated requests for the owner succeed.
+1. **Unauthenticated Classroom Read**: Anonymous read on `/classes/HAJ401` -> PERMISSION_DENIED.
+2. **Cross-User Profile / Session Read**: Student A reading `/users/student_b/session_progress/p1` -> PERMISSION_DENIED.
+3. **Class List Scraping**: Student or Teacher B listing `/classes` where `teacherUid != request.auth.uid` -> PERMISSION_DENIED.
+4. **Classroom Spoofing on Create**: User `alice` creating `/classes/HAJ401` with `teacherUid: 'bob'` -> PERMISSION_DENIED.
+5. **Overlength / Invalid ClassCode Injection**: Creating `/classes/junk_lowercase_or_1kb_id` -> PERMISSION_DENIED.
+6. **Orphan Class Member Creation**: Student creating `/classes/NOEXIST/members/{uid}` for non-existent class -> PERMISSION_DENIED.
+7. **TeacherUid Spoofing on Member Join**: Student joining `/classes/HAJ401` with `teacherUid: student.uid` -> PERMISSION_DENIED.
+8. **Cross-Student Member Tampering**: Student A updating `/classes/HAJ401/members/student_b` -> PERMISSION_DENIED.
+9. **Member List Scraping**: Non-owner teacher or fellow student running `list` on `/classes/HAJ401/members` without matching `teacherUid` or `studentUid` -> PERMISSION_DENIED.
+10. **Shadow Field Injection**: Adding ghost field `{ isVerified: true }` on `/classes/HAJ401/members/{uid}` or `/users/{uid}` -> PERMISSION_DENIED.
+11. **Score Poisoning**: Setting `scores.p1 = 999` or `-10` on `/classes/HAJ401/members/{uid}` -> PERMISSION_DENIED.
+12. **Client Timestamp Tampering**: Creating `/classes/HAJ401` with a backdated `createdAt` not equal to `request.time` -> PERMISSION_DENIED.

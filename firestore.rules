@@ -1,12 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Aturan keamanan bawaan: Tolak semua akses tanpa otentikasi
+    // Pillar 0: Global Default-Deny Safety Net
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Fungsi pembantu otentikasi & kepemilikan data
+    // ==================== GLOBAL PRIMITIVES ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
     function isSignedIn() {
       return request.auth != null;
     }
@@ -19,29 +27,255 @@ service cloud.firestore {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    // 2. Isolasi Data Pengguna (Siswa & Guru Madrasah Aliyah)
+    function isValidClassCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 10 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidSessionId(sessionId) {
+      return sessionId is string && sessionId in ['p1', 'p2', 'p3', 'p4'];
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'xp', 'streak', 'level', 'createdAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'kelas', 'schoolName',
+          'joinedClassCode', 'activeClassCode', 'xp', 'streak', 'level', 'updatedAt', 'createdAt'
+        ]) &&
+        data.uid is string && data.uid == userId &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['siswa', 'guru'] &&
+        data.xp is number && data.xp >= 0 && data.xp <= 1000000 &&
+        data.streak is number && data.streak >= 0 && data.streak <= 10000 &&
+        data.level is string && data.level.size() >= 1 && data.level.size() <= 50 &&
+        data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 64 &&
+        isOptString(data, 'photoURL', 500) &&
+        isOptString(data, 'kelas', 100) &&
+        isOptString(data, 'schoolName', 120) &&
+        isOptString(data, 'updatedAt', 64) &&
+        (!('joinedClassCode' in data) || (data.joinedClassCode is string && data.joinedClassCode.size() <= 10 && data.joinedClassCode.matches('^[A-Z0-9]*$'))) &&
+        (!('activeClassCode' in data) || (data.activeClassCode is string && data.activeClassCode.size() <= 10 && data.activeClassCode.matches('^[A-Z0-9]*$')));
+    }
+
+    function isValidProgress(data, userId, lessonId) {
+      return data.keys().hasAll(['userId', 'lessonId', 'completed', 'completedAt']) &&
+        data.keys().hasOnly(['userId', 'lessonId', 'category', 'score', 'completed', 'completedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.lessonId is string && data.lessonId == lessonId && data.lessonId.size() <= 128 &&
+        data.completed is bool &&
+        data.completedAt is string && data.completedAt.size() >= 10 && data.completedAt.size() <= 64 &&
+        isOptString(data, 'category', 80) &&
+        (!('score' in data) || (data.score is number && data.score >= 0 && data.score <= 100));
+    }
+
+    function isValidSavedWord(data, userId, wordId) {
+      return data.keys().hasAll(['userId', 'wordId', 'arabic', 'meaning', 'savedAt']) &&
+        data.keys().hasOnly(['userId', 'wordId', 'arabic', 'transliteration', 'meaning', 'category', 'savedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.wordId is string && data.wordId == wordId && data.wordId.size() <= 128 &&
+        data.arabic is string && data.arabic.size() >= 1 && data.arabic.size() <= 300 &&
+        data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 300 &&
+        data.savedAt is string && data.savedAt.size() >= 10 && data.savedAt.size() <= 64 &&
+        isOptString(data, 'transliteration', 300) &&
+        isOptString(data, 'category', 100);
+    }
+
+    function isValidQuizResult(data, userId, quizId) {
+      return data.keys().hasAll(['userId', 'quizId', 'quizTitle', 'score', 'totalQuestions', 'percentage', 'completedAt']) &&
+        data.keys().hasOnly(['userId', 'quizId', 'quizTitle', 'category', 'score', 'totalQuestions', 'percentage', 'completedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.quizId is string && data.quizId == quizId && data.quizId.size() <= 128 &&
+        data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 200 &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+        data.percentage is number && data.percentage >= 0 && data.percentage <= 100 &&
+        data.completedAt is string && data.completedAt.size() >= 10 && data.completedAt.size() <= 64 &&
+        isOptString(data, 'category', 120);
+    }
+
+    function isValidSessionProgress(data, userId, sessionId) {
+      return data.keys().hasAll(['userId', 'sessionId', 'attended', 'completedSteps', 'quizTaken', 'quizScore', 'completed', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'sessionId', 'attended', 'completedSteps', 'quizTaken', 'quizScore', 'completed', 'updatedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.sessionId is string && data.sessionId == sessionId && isValidSessionId(sessionId) &&
+        data.attended is bool &&
+        data.completedSteps is list && data.completedSteps.size() <= 4 &&
+        data.completedSteps.hasOnly(['s1', 's2', 's3', 's4']) &&
+        data.quizTaken is bool &&
+        data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 100 &&
+        data.completed is bool &&
+        data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidClassroom(data, classCode) {
+      return data.keys().hasAll(['classCode', 'className', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['classCode', 'className', 'schoolName', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt']) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        data.className is string && data.className.size() >= 2 && data.className.size() <= 80 &&
+        isOptString(data, 'schoolName', 120) &&
+        isValidId(data.teacherUid) &&
+        data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionBoolMap(m) {
+      return m is map &&
+        m.keys().hasAll(['p1', 'p2', 'p3', 'p4']) &&
+        m.keys().hasOnly(['p1', 'p2', 'p3', 'p4']) &&
+        m.p1 is bool && m.p2 is bool && m.p3 is bool && m.p4 is bool;
+    }
+
+    function isValidStepList(arr) {
+      return arr is list && arr.size() <= 4 && arr.hasOnly(['s1', 's2', 's3', 's4']);
+    }
+
+    function isValidStepsMap(m) {
+      return m is map &&
+        m.keys().hasAll(['p1', 'p2', 'p3', 'p4']) &&
+        m.keys().hasOnly(['p1', 'p2', 'p3', 'p4']) &&
+        isValidStepList(m.p1) && isValidStepList(m.p2) &&
+        isValidStepList(m.p3) && isValidStepList(m.p4);
+    }
+
+    function isValidScoreVal(v) {
+      return v == null || (v is number && v >= 0 && v <= 100);
+    }
+
+    function isValidScoresMap(m) {
+      return m is map &&
+        m.keys().hasAll(['p1', 'p2', 'p3', 'p4']) &&
+        m.keys().hasOnly(['p1', 'p2', 'p3', 'p4']) &&
+        isValidScoreVal(m.p1) && isValidScoreVal(m.p2) &&
+        isValidScoreVal(m.p3) && isValidScoreVal(m.p4);
+    }
+
+    function isValidClassMember(data, classCode, studentUid) {
+      return data.keys().hasAll([
+          'studentUid', 'teacherUid', 'classCode', 'displayName',
+          'attendance', 'completedSteps', 'scores', 'completedSessions', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentUid', 'teacherUid', 'classCode', 'displayName',
+          'attendance', 'completedSteps', 'scores', 'completedSessions', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.studentUid is string && data.studentUid == studentUid && isValidId(data.studentUid) &&
+        isValidId(data.teacherUid) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidSessionBoolMap(data.attendance) &&
+        isValidStepsMap(data.completedSteps) &&
+        isValidScoresMap(data.scores) &&
+        isValidSessionBoolMap(data.completedSessions) &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ==================== USER PRIVATE DATA (PII ISOLATED) ====================
     match /users/{userId} {
-      // User (Siswa/Guru) hanya dapat membaca dan menulis dokumen profil miliknya sendiri
-      allow read, write: if isOwner(userId) && isValidId(userId);
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if false;
 
-      // Subkoleksi: Progress pembelajaran
       match /progress/{progressId} {
-        allow read, write: if isOwner(userId) && isValidId(progressId);
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(progressId) && isValidProgress(incoming(), userId, progressId);
+        allow update: if isOwner(userId) && isValidId(progressId) && isValidProgress(incoming(), userId, progressId) &&
+          incoming().userId == existing().userId && incoming().lessonId == existing().lessonId;
+        allow delete: if isOwner(userId) && isValidId(progressId);
       }
 
-      // Subkoleksi: Kamus kosakata tersimpan (Flashcards)
       match /saved_words/{savedWordId} {
-        allow read, write: if isOwner(userId) && isValidId(savedWordId);
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(savedWordId) && isValidSavedWord(incoming(), userId, savedWordId);
+        allow update: if isOwner(userId) && isValidId(savedWordId) && isValidSavedWord(incoming(), userId, savedWordId) &&
+          incoming().userId == existing().userId && incoming().wordId == existing().wordId;
+        allow delete: if isOwner(userId) && isValidId(savedWordId);
       }
 
-      // Subkoleksi: Hasil kuis & evaluasi
       match /quiz_results/{quizResultId} {
-        allow read, write: if isOwner(userId) && isValidId(quizResultId);
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(quizResultId) && isValidQuizResult(incoming(), userId, quizResultId);
+        allow update: if isOwner(userId) && isValidId(quizResultId) && isValidQuizResult(incoming(), userId, quizResultId) &&
+          incoming().userId == existing().userId && incoming().quizId == existing().quizId;
+        allow delete: if isOwner(userId) && isValidId(quizResultId);
       }
 
-      // Subkoleksi tambahan di bawah akun user
-      match /{allSubcollections=**} {
-        allow read, write: if isOwner(userId);
+      match /session_progress/{sessionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSessionId(sessionId) && isValidSessionProgress(incoming(), userId, sessionId);
+        allow update: if isOwner(userId) && isValidSessionId(sessionId) && isValidSessionProgress(incoming(), userId, sessionId) &&
+          incoming().userId == existing().userId && incoming().sessionId == existing().sessionId;
+        allow delete: if isOwner(userId) && isValidSessionId(sessionId);
+      }
+    }
+
+    // ==================== CLASSROOMS & MEMBER RECAP ====================
+    match /classes/{classCode} {
+      // Single-doc get allowed for signed-in users to verify & join by Class Code; list strictly scoped to owning teacher
+      allow get: if isSignedIn() && isValidClassCode(classCode);
+      allow list: if isSignedIn() && existing().teacherUid == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidClassCode(classCode) &&
+        isValidClassroom(incoming(), classCode) &&
+        incoming().teacherUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() && isValidClassCode(classCode) &&
+        isValidClassroom(incoming(), classCode) &&
+        existing().teacherUid == request.auth.uid &&
+        incoming().teacherUid == existing().teacherUid &&
+        incoming().classCode == existing().classCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['className', 'schoolName', 'teacherName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidClassCode(classCode) && existing().teacherUid == request.auth.uid;
+
+      match /members/{studentUid} {
+        // Teacher owns the class or student owns their own record
+        allow get: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
+          (request.auth.uid == studentUid || existing().teacherUid == request.auth.uid);
+
+        // Secure list query without get()/exists() cost explosion
+        allow list: if isSignedIn() &&
+          (existing().teacherUid == request.auth.uid || existing().studentUid == request.auth.uid);
+
+        // Master Gate: parent class must exist and incoming teacherUid must match parent class teacherUid
+        allow create: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
+          isValidClassMember(incoming(), classCode, studentUid) &&
+          request.auth.uid == studentUid &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/classes/$(classCode)) &&
+          incoming().teacherUid == get(/databases/$(database)/documents/classes/$(classCode)).data.teacherUid;
+
+        // Tiered update: student updates own progress; owning teacher may adjust attendance/scores
+        allow update: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
+          isValidClassMember(incoming(), classCode, studentUid) &&
+          incoming().studentUid == existing().studentUid &&
+          incoming().teacherUid == existing().teacherUid &&
+          incoming().classCode == existing().classCode &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (request.auth.uid == studentUid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'attendance', 'completedSteps', 'scores', 'completedSessions', 'updatedAt'])) ||
+            (existing().teacherUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['attendance', 'completedSteps', 'scores', 'completedSessions', 'updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
+          (request.auth.uid == studentUid || existing().teacherUid == request.auth.uid);
       }
     }
   }

@@ -1,0 +1,760 @@
+import React, { useEffect, useState } from 'react';
+import { MEETINGS_CURRICULUM } from '../data/meetingsData';
+import { useAuth } from '../context/AuthContext';
+import { speakArabic } from '../lib/audio';
+import { MeetingStepId, PertemuanId } from '../types';
+import {
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  BookOpen,
+  Gamepad2,
+  Award,
+  MonitorPlay,
+  Volume2,
+  UserCheck,
+  ArrowRight,
+  RotateCcw,
+  Sparkles,
+  X,
+  ClipboardCheck,
+} from 'lucide-react';
+
+interface MeetingsViewProps {
+  initialMeetingId?: PertemuanId;
+  onNavigate: (tab: string) => void;
+  onOpenPresentation: (meetingId: PertemuanId, startSlide?: number) => void;
+}
+
+export const MeetingsView: React.FC<MeetingsViewProps> = ({
+  initialMeetingId = 'p1',
+  onNavigate,
+  onOpenPresentation,
+}) => {
+  const {
+    userProfile,
+    sessionProgressMap,
+    joinedClass,
+    recordSessionAttendance,
+    toggleSessionStep,
+    recordSessionQuizScore,
+    toggleSessionCompleted,
+  } = useAuth();
+
+  const isGuru = userProfile?.role === 'guru';
+
+  const [selectedMeetingId, setSelectedMeetingId] = useState<PertemuanId>(initialMeetingId);
+  const [activeStepId, setActiveStepId] = useState<MeetingStepId>('s1');
+  const [savingStep, setSavingStep] = useState<boolean>(false);
+
+  // Embedded Per-Meeting Evaluation Quiz State
+  const [quizStarted, setQuizStarted] = useState<boolean>(false);
+  const [qIndex, setQIndex] = useState<number>(0);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [answerRevealed, setAnswerRevealed] = useState<boolean>(false);
+  const [correctCount, setCorrectCount] = useState<number>(0);
+  const [quizCompleted, setQuizCompleted] = useState<boolean>(false);
+  const [savingQuiz, setSavingQuiz] = useState<boolean>(false);
+
+  useEffect(() => {
+    setSelectedMeetingId(initialMeetingId);
+  }, [initialMeetingId]);
+
+  // Reset quiz local state when switching between Pertemuan 1-4
+  useEffect(() => {
+    setQuizStarted(false);
+    setQIndex(0);
+    setSelectedOption(null);
+    setAnswerRevealed(false);
+    setCorrectCount(0);
+    setQuizCompleted(false);
+  }, [selectedMeetingId]);
+
+  const activeMeeting =
+    MEETINGS_CURRICULUM.find((m) => m.id === selectedMeetingId) || MEETINGS_CURRICULUM[0];
+  const progress = sessionProgressMap[activeMeeting.id];
+  const activeStep =
+    activeMeeting.steps.find((s) => s.stepId === activeStepId) || activeMeeting.steps[0];
+
+  const handleRecordAttendance = async () => {
+    setSavingStep(true);
+    try {
+      await recordSessionAttendance(activeMeeting.id);
+    } finally {
+      setSavingStep(false);
+    }
+  };
+
+  const handleToggleStep = async (stepId: MeetingStepId) => {
+    setSavingStep(true);
+    try {
+      await toggleSessionStep(activeMeeting.id, stepId);
+    } finally {
+      setSavingStep(false);
+    }
+  };
+
+  const handleToggleCompleteMeeting = async () => {
+    setSavingStep(true);
+    try {
+      await toggleSessionCompleted(activeMeeting.id, !progress?.completed);
+    } finally {
+      setSavingStep(false);
+    }
+  };
+
+  const questions = activeMeeting.evaluationQuiz;
+  const currentQ = questions[qIndex];
+
+  const handleSelectQuizOption = (idx: number) => {
+    if (answerRevealed) return;
+    setSelectedOption(idx);
+    setAnswerRevealed(true);
+    if (idx === currentQ.correctIndex) {
+      setCorrectCount((c) => c + 1);
+    }
+  };
+
+  const handleNextQuizQuestion = async () => {
+    if (qIndex + 1 < questions.length) {
+      setQIndex((prev) => prev + 1);
+      setSelectedOption(null);
+      setAnswerRevealed(false);
+    } else {
+      setSavingQuiz(true);
+      try {
+        const finalCorrect = correctCount;
+        const pct = Math.round((finalCorrect / questions.length) * 100);
+        await recordSessionQuizScore(
+          activeMeeting.id,
+          pct,
+          finalCorrect,
+          questions.length,
+          `Evaluasi Pertemuan ${activeMeeting.meetingNumber}: ${activeMeeting.maharahLabel}`
+        );
+        setQuizCompleted(true);
+      } finally {
+        setSavingQuiz(false);
+      }
+    }
+  };
+
+  const restartMeetingQuiz = () => {
+    setQuizStarted(true);
+    setQIndex(0);
+    setSelectedOption(null);
+    setAnswerRevealed(false);
+    setCorrectCount(0);
+    setQuizCompleted(false);
+  };
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-14">
+      {/* 4-Meeting Selector Bar (All 4 Pertemuan Always Unlocked) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {MEETINGS_CURRICULUM.map((m) => {
+          const isSelected = m.id === activeMeeting.id;
+          const p = sessionProgressMap[m.id];
+          const doneStepsCount = p?.completedSteps?.length || 0;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                setSelectedMeetingId(m.id);
+                setActiveStepId('s1');
+              }}
+              className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                isSelected
+                  ? 'bg-[#07172b] text-white border-amber-400/60 shadow-lg'
+                  : 'bg-white text-slate-900 border-slate-200 hover:border-sky-400'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-extrabold uppercase tracking-wider ${
+                    isSelected ? 'text-amber-300' : 'text-sky-700'
+                  }`}
+                >
+                  Pertemuan {m.meetingNumber}
+                </span>
+                {p?.completed ? (
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-bold ${
+                      isSelected ? 'text-emerald-300' : 'text-emerald-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Tuntas</span>
+                  </span>
+                ) : (
+                  <span
+                    className={`text-xs font-semibold tabular-nums ${
+                      isSelected ? 'text-sky-200' : 'text-slate-500'
+                    }`}
+                  >
+                    {doneStepsCount}/4 Langkah
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <h3 className="font-display font-bold text-sm leading-snug">{m.maharahLabel}</h3>
+                <p
+                  className={`text-xs mt-0.5 ${
+                    isSelected ? 'text-sky-200/90' : 'text-slate-500'
+                  }`}
+                >
+                  {m.pagesRef}
+                </p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Active Meeting Header Card */}
+      <div className="rounded-3xl bg-gradient-to-br from-[#07172b] via-[#0b2b4d] to-[#07172b] text-white p-6 sm:p-8 border border-amber-500/25 shadow-xl space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300 font-bold">
+              <span>Pertemuan {activeMeeting.meetingNumber} dari 4</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeMeeting.pagesRef}</span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 text-sky-200">
+                <Clock className="w-3.5 h-3.5" />
+                {activeMeeting.duration}
+              </span>
+              {joinedClass && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-emerald-300">
+                    Kelas: {joinedClass.className} ({joinedClass.classCode})
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                {activeMeeting.title}
+              </h1>
+              <span className="font-arabic text-xl sm:text-2xl text-amber-300 font-bold">
+                {activeMeeting.maharahArabic}
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-sky-100/90 max-w-3xl leading-relaxed">
+              <strong className="text-white">Tujuan Pertemuan:</strong> {activeMeeting.objective}
+            </p>
+          </div>
+
+          {/* Projector Presentation Mode + Completion Toggle */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenPresentation(activeMeeting.id, 0)}
+              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center gap-2 shadow-md shadow-amber-500/20 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <MonitorPlay className="w-4 h-4" />
+              <span>Mode Presentasi (Proyektor)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleCompleteMeeting}
+              disabled={savingStep}
+              className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+                progress?.completed
+                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30'
+                  : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{progress?.completed ? 'Pertemuan Tuntas' : 'Tandai Tuntas'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Status Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-sky-800/60 text-xs tabular-nums">
+          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+            <p className="text-slate-400">Kehadiran</p>
+            <p className={`font-bold mt-0.5 ${progress?.attended ? 'text-emerald-300' : 'text-amber-300'}`}>
+              {progress?.attended ? 'Hadir Tercatat' : 'Belum Presensi'}
+            </p>
+          </div>
+          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+            <p className="text-slate-400">Langkah Selesai</p>
+            <p className="font-bold text-white mt-0.5">
+              {progress?.completedSteps?.length || 0} / 4 Langkah
+            </p>
+          </div>
+          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+            <p className="text-slate-400">Nilai Evaluasi</p>
+            <p className="font-bold text-sky-300 mt-0.5">
+              {progress?.quizTaken ? `${progress.quizScore} / 100` : 'Belum Dikerjakan'}
+            </p>
+          </div>
+          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+            <p className="text-slate-400">Status Pertemuan</p>
+            <p className={`font-bold mt-0.5 ${progress?.completed ? 'text-emerald-300' : 'text-slate-200'}`}>
+              {progress?.completed ? 'Selesai (Ceklis)' : 'Sedang Berlangsung'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Step-by-Step Classroom Flow */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Rail: 4 Sequential Steps */}
+        <div className="lg:col-span-4 space-y-2.5">
+          <h2 className="font-display font-bold text-sm text-slate-800 uppercase tracking-wider px-1">
+            Alur Belajar 4 Langkah
+          </h2>
+          {activeMeeting.steps.map((step) => {
+            const isActive = step.stepId === activeStepId;
+            const isStepDone = progress?.completedSteps?.includes(step.stepId);
+            return (
+              <button
+                key={step.stepId}
+                type="button"
+                onClick={() => setActiveStepId(step.stepId)}
+                className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                  isActive
+                    ? 'bg-sky-50 border-sky-600 shadow-sm'
+                    : 'bg-white border-slate-200 hover:border-sky-300'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 tabular-nums ${
+                      isStepDone
+                        ? 'bg-emerald-600 text-white'
+                        : isActive
+                        ? 'bg-sky-700 text-white'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {isStepDone ? <Check className="w-4 h-4" /> : step.stepNumber}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-sky-700">
+                      {step.phaseLabel} · {step.duration}
+                    </p>
+                    <h3 className="font-display font-bold text-sm text-slate-900 mt-0.5">
+                      {step.title}
+                    </h3>
+                  </div>
+                </div>
+                <ChevronRight
+                  className={`w-4 h-4 shrink-0 mt-1 ${
+                    isActive ? 'text-sky-700' : 'text-slate-400'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right Detail Workspace for Active Step */}
+        <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700">
+                Langkah {activeStep.stepNumber} · {activeStep.phaseLabel} ({activeStep.duration})
+              </span>
+              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
+                {activeStep.title}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleToggleStep(activeStep.stepId)}
+              disabled={savingStep}
+              className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto ${
+                progress?.completedSteps?.includes(activeStep.stepId)
+                  ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                  : 'bg-slate-50 hover:bg-sky-50 border-slate-300 text-slate-800'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {progress?.completedSteps?.includes(activeStep.stepId)
+                  ? 'Langkah Selesai'
+                  : 'Tandai Langkah Selesai'}
+              </span>
+            </button>
+          </div>
+
+          {/* Student & Teacher Instructions */}
+          <div className="space-y-3">
+            <div className="p-4 rounded-2xl bg-sky-50/70 border border-sky-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed">
+              <p className="font-extrabold text-sky-900 mb-1">Panduan Murid:</p>
+              <p>{activeStep.studentInstruction}</p>
+            </div>
+
+            {isGuru && (
+              <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs sm:text-sm text-amber-950 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="font-extrabold text-amber-900 mb-1">Panduan Mengajar Guru:</p>
+                  <p>{activeStep.teacherInstruction}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenPresentation(activeMeeting.id, activeStep.stepNumber - 1)}
+                  className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
+                >
+                  <MonitorPlay className="w-3.5 h-3.5" />
+                  <span>Buka Slide Langkah Ini</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* STEP 1: Presensi & Apersepsi Audio */}
+          {activeStep.stepId === 's1' && (
+            <div className="space-y-5">
+              <div className="p-5 rounded-2xl bg-[#f8f7f2] border border-amber-200/90 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                    Kalimat Pemantik &amp; Apersepsi
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => speakArabic(activeMeeting.apersepsiArabic)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-200/90 hover:bg-amber-300 text-amber-950 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    <span>Dengarkan Audio Penutur Asli</span>
+                  </button>
+                </div>
+
+                <p
+                  dir="rtl"
+                  className="font-arabic text-2xl sm:text-3xl font-bold text-slate-950 text-right leading-[2]"
+                >
+                  {activeMeeting.apersepsiArabic}
+                </p>
+
+                <div className="pt-2 border-t border-amber-200/70 space-y-1">
+                  <p className="text-xs font-mono font-semibold text-amber-900">
+                    {activeMeeting.apersepsiTrans}
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-800 font-medium">
+                    {activeMeeting.apersepsiMeaning}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleRecordAttendance}
+                  disabled={savingStep}
+                  className={`px-5 py-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                    progress?.attended
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      : 'bg-sky-700 hover:bg-sky-800 text-white shadow-sm'
+                  }`}
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>
+                    {progress?.attended
+                      ? `Kehadiran Pertemuan ${activeMeeting.meetingNumber} Sudah Tercatat`
+                      : `Catat Kehadiran Pertemuan ${activeMeeting.meetingNumber} (+10 XP)`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveStepId('s2')}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Lanjut ke Langkah 2</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Inti Materi Buku Ajar */}
+          {activeStep.stepId === 's2' && (
+            <div className="space-y-5">
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center gap-2 text-sky-900 font-bold text-sm">
+                  <BookOpen className="w-5 h-5 text-sky-700" />
+                  <span>
+                    Modul Utama: {activeMeeting.maharahLabel} ({activeMeeting.pagesRef})
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Buka modul buku ajar interaktif di bawah ini untuk mempraktikkan kosakata, dialog, bacaan berharakat, atau simulator kaidah sesuai panduan pertemuan. Setelah selesai belajar di modul, kembali ke halaman ini untuk melanjutkan ke Langkah 3.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(activeMeeting.primaryTab)}
+                    className="px-5 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>{activeStep.targetModuleLabel || 'Buka Modul Materi'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveStepId('s3')}
+                    className="px-4 py-3 rounded-xl border border-slate-300 hover:bg-white text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Lanjut ke Langkah 3</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Aktivitas Interaktif & Game */}
+          {activeStep.stepId === 's3' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {activeMeeting.activityTabs.map((act) => (
+                  <button
+                    key={act.tab + act.label}
+                    type="button"
+                    onClick={() => onNavigate(act.tab)}
+                    className="text-left p-5 rounded-2xl border border-slate-200 hover:border-sky-500 bg-slate-50/70 hover:bg-sky-50/50 transition-all cursor-pointer flex flex-col justify-between gap-3 group"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Gamepad2 className="w-5 h-5 text-amber-700" />
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-sky-700" />
+                      </div>
+                      <h3 className="font-display font-bold text-sm text-slate-900 group-hover:text-sky-800">
+                        {act.label}
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">{act.desc}</p>
+                    </div>
+                    <span className="text-xs font-bold text-sky-700">Buka Aktivitas</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setActiveStepId('s4')}
+                  className="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Lanjut ke Evaluasi Pertemuan {activeMeeting.meetingNumber}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Embedded Per-Meeting Evaluation Quiz */}
+          {activeStep.stepId === 's4' && (
+            <div className="space-y-5">
+              {!quizStarted && !quizCompleted ? (
+                <div className="p-6 rounded-2xl bg-[#f8f7f2] border border-amber-300/80 space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <h3 className="font-display font-extrabold text-lg text-slate-900 flex items-center gap-2">
+                        <ClipboardCheck className="w-5 h-5 text-sky-700" />
+                        <span>Kuis Evaluasi Pertemuan {activeMeeting.meetingNumber}</span>
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600">
+                        {questions.length} butir soal terkurasi dari {activeMeeting.pagesRef}. Skor akan otomatis tercatat pada progres Anda dan rekap kelas guru.
+                      </p>
+                    </div>
+                    {progress?.quizTaken && (
+                      <div className="text-right shrink-0 tabular-nums">
+                        <p className="text-xs text-slate-500">Nilai Terbaik</p>
+                        <p className="text-xl font-extrabold text-sky-800">
+                          {progress.quizScore}/100
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setQuizStarted(true)}
+                      className="px-5 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Award className="w-4 h-4" />
+                      <span>
+                        {progress?.quizTaken
+                          ? `Kerjakan Ulang Evaluasi P${activeMeeting.meetingNumber}`
+                          : `Mulai Evaluasi Pertemuan ${activeMeeting.meetingNumber}`}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('quiz')}
+                      className="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-amber-600" />
+                      <span>Kuis AI Tambahan</span>
+                    </button>
+                  </div>
+                </div>
+              ) : quizCompleted ? (
+                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                    <Award className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-xl font-extrabold text-slate-900">
+                      Evaluasi Pertemuan {activeMeeting.meetingNumber} Selesai!
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                      Hasil nilai dan status tuntas Anda telah disimpan{joinedClass ? ` ke kelas ${joinedClass.className}` : ''}.
+                    </p>
+                  </div>
+
+                  <div className="py-4 bg-white rounded-2xl border border-slate-200 max-w-xs mx-auto tabular-nums">
+                    <p className="text-3xl font-extrabold text-sky-800">
+                      {Math.round((correctCount / questions.length) * 100)} / 100
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Benar {correctCount} dari {questions.length} soal
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={restartMeetingQuiz}
+                      className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Ulangi Evaluasi</span>
+                    </button>
+
+                    {activeMeeting.meetingNumber < 4 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextId = `p${activeMeeting.meetingNumber + 1}` as PertemuanId;
+                          setSelectedMeetingId(nextId);
+                          setActiveStepId('s1');
+                        }}
+                        className="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>Lanjut ke Pertemuan {activeMeeting.meetingNumber + 1}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-5 p-5 rounded-2xl bg-slate-50/70 border border-slate-200">
+                  <div className="flex items-center justify-between text-xs pb-3 border-b border-slate-200 tabular-nums">
+                    <span className="font-bold text-sky-800">
+                      Soal {qIndex + 1} dari {questions.length} · Pertemuan {activeMeeting.meetingNumber}
+                    </span>
+                    <span className="font-bold text-slate-700">Benar: {correctCount}</span>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h4 className="font-display font-bold text-base text-slate-900">
+                      {currentQ.question}
+                    </h4>
+
+                    {currentQ.arabicPhrase && (
+                      <div className="p-4 rounded-xl bg-white border border-sky-100 flex items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => speakArabic(currentQ.arabicPhrase || '')}
+                          className="p-2 rounded-lg text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer shrink-0"
+                          title="Dengarkan pelafalan"
+                        >
+                          <Volume2 className="w-4 h-4" />
+                        </button>
+                        <p
+                          dir="rtl"
+                          className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 text-right leading-loose"
+                        >
+                          {currentQ.arabicPhrase}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentQ.options.map((opt, idx) => {
+                      const isPicked = selectedOption === idx;
+                      const isRight = idx === currentQ.correctIndex;
+                      let btnStyle = 'bg-white hover:bg-sky-50/50 border-slate-200 text-slate-800';
+                      if (answerRevealed) {
+                        if (isRight) {
+                          btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950 font-bold';
+                        } else if (isPicked && !isRight) {
+                          btnStyle = 'bg-rose-50 border-rose-400 text-rose-900';
+                        }
+                      }
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={answerRevealed}
+                          onClick={() => handleSelectQuizOption(idx)}
+                          className={`p-3.5 rounded-xl border text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer ${btnStyle}`}
+                        >
+                          <span>{opt}</span>
+                          {answerRevealed && isRight && (
+                            <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+                          )}
+                          {answerRevealed && isPicked && !isRight && (
+                            <X className="w-4 h-4 text-rose-700 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {answerRevealed && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+                      <span className="font-bold">Pembahasan: </span>
+                      <span>{currentQ.explanation}</span>
+                    </div>
+                  )}
+
+                  {answerRevealed && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={savingQuiz}
+                        onClick={handleNextQuizQuestion}
+                        className="px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                      >
+                        <span>
+                          {savingQuiz
+                            ? 'Menyimpan Skor...'
+                            : qIndex + 1 < questions.length
+                            ? 'Soal Berikutnya'
+                            : 'Selesaikan Evaluasi'}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

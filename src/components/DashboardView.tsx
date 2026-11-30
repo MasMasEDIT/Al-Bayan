@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { speakArabic } from '../lib/audio';
+import { MEETINGS_CURRICULUM } from '../data/meetingsData';
+import { PertemuanId } from '../types';
 import {
   BookOpen,
   Compass,
@@ -24,19 +26,70 @@ import {
   Check,
   BookOpenText,
   LayoutGrid,
+  Users,
+  CheckCircle2,
+  MonitorPlay,
+  KeyRound,
+  LogOut,
+  Loader2,
 } from 'lucide-react';
 
 interface DashboardViewProps {
   onNavigate: (tab: string) => void;
+  onOpenMeeting: (meetingId: PertemuanId) => void;
+  onOpenPresentation?: (meetingId: PertemuanId) => void;
 }
 
 type MenuFilter = 'all' | 'maharah' | 'interaktif' | 'ai';
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
-  const { userProfile, savedWords, progressList, quizResults, awardXP } = useAuth();
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  onNavigate,
+  onOpenMeeting,
+  onOpenPresentation,
+}) => {
+  const {
+    userProfile,
+    savedWords,
+    progressList,
+    quizResults,
+    awardXP,
+    sessionProgressMap,
+    joinedClass,
+    joinClassByCode,
+    leaveJoinedClass,
+    classroomNotice,
+  } = useAuth();
   const isGuru = userProfile?.role === 'guru';
 
   const [menuFilter, setMenuFilter] = useState<MenuFilter>('all');
+  const [classCodeInput, setClassCodeInput] = useState<string>('');
+  const [joiningClass, setJoiningClass] = useState<boolean>(false);
+  const [joinFeedback, setJoinFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+
+  const handleJoinClassSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setJoinFeedback(null);
+    setJoiningClass(true);
+    try {
+      const res = await joinClassByCode(classCodeInput);
+      if (res.ok) {
+        setJoinFeedback({
+          type: 'ok',
+          text: `Berhasil bergabung ke kelas ${res.className}. Kehadiran & nilai Anda otomatis tersinkron ke guru.`,
+        });
+        setClassCodeInput('');
+      } else {
+        setJoinFeedback({
+          type: 'err',
+          text: res.error || 'Kode kelas tidak ditemukan.',
+        });
+      }
+    } finally {
+      setJoiningClass(false);
+    }
+  };
 
   // Rotating Arabic Wisdom Quotes (Mahfudzot & Hadits)
   const quotesList = [
@@ -370,6 +423,190 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         )}
       </div>
+
+      {/* ==================== KELAS SAYA & JALUR 4 PERTEMUAN ==================== */}
+      <section className="space-y-4">
+        {/* Class Code Banner (Student Join / Active Class Info) */}
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-sky-800 uppercase tracking-wider">
+              <Users className="w-4 h-4 text-sky-700" />
+              <span>{isGuru ? 'Sinkronisasi Kelas Guru' : 'Kelas Belajar Saya'}</span>
+            </div>
+            {joinedClass ? (
+              <div>
+                <h2 className="font-display font-extrabold text-lg text-slate-900">
+                  {joinedClass.className}{' '}
+                  <span className="font-mono text-sm text-sky-700">({joinedClass.classCode})</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Pengampu: <strong>{joinedClass.teacherName}</strong> · Progres Pertemuan 1–4 otomatis masuk ke rekap guru.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <h2 className="font-display font-bold text-base text-slate-900">
+                  {isGuru
+                    ? 'Buat & bagikan Kode Kelas dari Portal Guru untuk memantau murid'
+                    : 'Masukkan Kode Kelas dari Guru agar kehadiran & nilai Pertemuan 1–4 tercatat'}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Semua materi Pertemuan 1–4 tetap bisa langsung dibuka tanpa menunggu kode kelas.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {!isGuru && (
+            <div className="shrink-0">
+              {joinedClass ? (
+                <button
+                  type="button"
+                  onClick={leaveJoinedClass}
+                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Ganti / Keluar Kelas</span>
+                </button>
+              ) : (
+                <form onSubmit={handleJoinClassSubmit} className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={classCodeInput}
+                      onChange={(e) => setClassCodeInput(e.target.value.toUpperCase())}
+                      placeholder="Kode (mis. HAJ401)"
+                      maxLength={10}
+                      className="pl-9 pr-3 py-2 rounded-xl border border-slate-300 focus:border-sky-600 focus:outline-none text-xs font-mono font-bold uppercase text-slate-900 w-44"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={joiningClass || classCodeInput.trim().length < 4}
+                    className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {joiningClass ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Memeriksa...</span>
+                      </>
+                    ) : (
+                      <span>Gabung Kelas</span>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+
+        {(joinFeedback || classroomNotice) && (
+          <div
+            className={`px-4 py-3 rounded-2xl text-xs font-medium border ${
+              joinFeedback?.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-amber-50 border-amber-200 text-amber-950'
+            }`}
+          >
+            {joinFeedback?.text || classroomNotice}
+          </div>
+        )}
+
+        {/* 4-Meeting Pathway Cards (All Open) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+          <div>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-sky-700" />
+              <span>Jalur Pembelajaran 4 Pertemuan (الحَجُّ وَالْعُمْرَةُ)</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Seluruh pertemuan terbuka — ikuti langkah 1 hingga 4 tiap pertemuan lalu tandai ceklis tuntas.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {MEETINGS_CURRICULUM.map((m) => {
+            const p = sessionProgressMap[m.id];
+            const stepsDone = p?.completedSteps?.length || 0;
+            return (
+              <div
+                key={m.id}
+                className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all ${
+                  p?.completed
+                    ? 'bg-emerald-50/40 border-emerald-300'
+                    : 'bg-white border-slate-200 hover:border-sky-500 hover:shadow-md'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-extrabold uppercase tracking-wider text-sky-700">
+                      Pertemuan {m.meetingNumber}
+                    </span>
+                    {p?.completed ? (
+                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Tuntas</span>
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-slate-500">{m.pagesRef}</span>
+                    )}
+                  </div>
+
+                  <h3 className="font-display font-bold text-base text-slate-900 leading-snug">
+                    {m.maharahLabel}
+                  </h3>
+
+                  <p className="font-arabic text-base font-bold text-amber-800 text-right">
+                    {m.maharahArabic}
+                  </p>
+
+                  <div className="pt-2 border-t border-slate-100 grid grid-cols-3 gap-1 text-xs tabular-nums">
+                    <div>
+                      <p className="text-slate-400 text-[11px]">Presensi</p>
+                      <p className={`font-bold ${p?.attended ? 'text-emerald-700' : 'text-slate-600'}`}>
+                        {p?.attended ? 'Hadir' : 'Belum'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 text-[11px]">Langkah</p>
+                      <p className="font-bold text-slate-800">{stepsDone}/4</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 text-[11px]">Nilai</p>
+                      <p className="font-bold text-sky-800">
+                        {p?.quizTaken ? p.quizScore : '-'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenMeeting(m.id)}
+                    className="flex-1 py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <span>{p?.completed ? 'Tinjau Pertemuan' : 'Buka Pertemuan'}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  {isGuru && onOpenPresentation && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPresentation(m.id)}
+                      title="Mode Presentasi Proyektor"
+                      className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors cursor-pointer"
+                    >
+                      <MonitorPlay className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* ==================== UNIFIED BERANDA MENU HUB ==================== */}
       <section className="space-y-4">

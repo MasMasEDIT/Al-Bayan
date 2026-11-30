@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { Component, ErrorInfo, ReactNode, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { LoginView } from './components/LoginView';
@@ -19,9 +19,59 @@ import { TeacherPortalView } from './components/TeacherPortalView';
 import { GamesView } from './components/GamesView';
 import { VideoLearningView } from './components/VideoLearningView';
 import { QiraahView } from './components/QiraahView';
-import { Loader2, Sparkles, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { MeetingsView } from './components/MeetingsView';
+import { PresentationModal } from './components/PresentationModal';
+import { MEETINGS_CURRICULUM } from './data/meetingsData';
+import { PertemuanId } from './types';
+import { Loader2, Sparkles, ShieldCheck, ArrowLeft, Calendar } from 'lucide-react';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, message: error.message || 'Terjadi gangguan pada aplikasi.' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Al-Bayan ErrorBoundary:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#07172b] text-white flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-slate-900 border border-amber-400/30 rounded-3xl p-6 space-y-4 text-center">
+            <h1 className="font-display text-xl font-extrabold text-amber-300">
+              Terjadi Gangguan Koneksi atau Akses
+            </h1>
+            <p className="text-xs text-slate-300 leading-relaxed break-words">
+              {this.state.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer"
+            >
+              Muat Ulang Halaman
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const MODULE_LABELS: Record<string, string> = {
+  meetings: 'Ruang Belajar 4 Pertemuan',
   games: 'Game Seru (XP)',
   videos: 'Video Animasi Cerita',
   mufrodat: "Maharah Istima' & Mufrodat Haji",
@@ -32,12 +82,26 @@ const MODULE_LABELS: Record<string, string> = {
   quiz: 'Ujian & Kuis Evaluasi',
   tutor: 'Tutor Ustadz Al-Bayan AI',
   saved: 'Kamus Pribadi Saya',
-  teacher: 'Portal Guru & Bank Soal AI',
+  teacher: 'Portal Guru & Rekap Kelas',
 };
 
 const MainAppContent: React.FC = () => {
   const { currentUser, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeMeetingId, setActiveMeetingId] = useState<PertemuanId>('p1');
+  const [presentationState, setPresentationState] = useState<{
+    meetingId: PertemuanId;
+    slideIndex: number;
+  } | null>(null);
+
+  const handleOpenMeeting = (meetingId: PertemuanId) => {
+    setActiveMeetingId(meetingId);
+    setActiveTab('meetings');
+  };
+
+  const handleOpenPresentation = (meetingId: PertemuanId, startSlide = 0) => {
+    setPresentationState({ meetingId, slideIndex: startSlide });
+  };
 
   if (loading) {
     return (
@@ -53,12 +117,14 @@ const MainAppContent: React.FC = () => {
     );
   }
 
-  // Wajib Login Guard: If not signed in, show Login page with registration & Google Sign-in for Siswa & Guru
   if (!currentUser) {
     return <LoginView />;
   }
 
-  // Main Authenticated Workspace
+  const presentationMeeting = presentationState
+    ? MEETINGS_CURRICULUM.find((m) => m.id === presentationState.meetingId) || MEETINGS_CURRICULUM[0]
+    : null;
+
   return (
     <div className="min-h-screen bg-[#f8f7f2] flex flex-col selection:bg-amber-500 selection:text-slate-950">
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
@@ -66,14 +132,27 @@ const MainAppContent: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
         {activeTab !== 'dashboard' && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
-            <button
-              type="button"
-              onClick={() => setActiveTab('dashboard')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-400 text-slate-800 hover:text-sky-900 text-xs font-bold transition-colors cursor-pointer shadow-xs"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 text-sky-700" />
-              <span>Kembali ke Menu Beranda</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dashboard')}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-400 text-slate-800 hover:text-sky-900 text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-sky-700" />
+                <span>Kembali ke Menu Beranda</span>
+              </button>
+
+              {activeTab !== 'meetings' && activeTab !== 'teacher' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('meetings')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-sky-700" />
+                  <span>Kembali ke Ruang Pertemuan</span>
+                </button>
+              )}
+            </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
               <span>Beranda</span>
@@ -83,7 +162,20 @@ const MainAppContent: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'dashboard' && <DashboardView onNavigate={setActiveTab} />}
+        {activeTab === 'dashboard' && (
+          <DashboardView
+            onNavigate={setActiveTab}
+            onOpenMeeting={handleOpenMeeting}
+            onOpenPresentation={handleOpenPresentation}
+          />
+        )}
+        {activeTab === 'meetings' && (
+          <MeetingsView
+            initialMeetingId={activeMeetingId}
+            onNavigate={setActiveTab}
+            onOpenPresentation={handleOpenPresentation}
+          />
+        )}
         {activeTab === 'games' && <GamesView />}
         {activeTab === 'videos' && <VideoLearningView />}
         {activeTab === 'mufrodat' && <MufrodatView />}
@@ -94,11 +186,24 @@ const MainAppContent: React.FC = () => {
         {activeTab === 'quiz' && <QuizView />}
         {activeTab === 'tutor' && <TutorChatView />}
         {activeTab === 'saved' && <SavedWordsView />}
-        {activeTab === 'teacher' && <TeacherPortalView />}
+        {activeTab === 'teacher' && (
+          <TeacherPortalView
+            onOpenMeeting={handleOpenMeeting}
+            onOpenPresentation={handleOpenPresentation}
+          />
+        )}
       </main>
 
-      {/* Luxurious Islamic Royal Footer with Copyright DikoSaputra */}
-      <footer className="border-t border-amber-500/20 bg-gradient-to-b from-[#071a2e] to-[#04101d] text-white py-8 px-4 sm:px-6">
+      {presentationMeeting && presentationState && (
+        <PresentationModal
+          meeting={presentationMeeting}
+          initialSlideIndex={presentationState.slideIndex}
+          onClose={() => setPresentationState(null)}
+        />
+      )}
+
+      {/* Islamic Royal Footer with Copyright DikoSaputra */}
+      <footer className="border-t border-amber-500/20 bg-gradient-to-b from-[#071a2e] to-[#04101d] text-white py-8 px-4 sm:px-6 print:hidden">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-amber-500/20">
@@ -129,7 +234,7 @@ const MainAppContent: React.FC = () => {
             <div className="flex items-center justify-center md:justify-end gap-3 text-[10px] text-sky-300/80 pt-1">
               <span className="flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-sky-400" />
-                Firebase Auth & Firestore Isolated
+                Firebase Auth &amp; Firestore Isolated
               </span>
               <span>•</span>
               <span>Express + Gemini AI Server-Side</span>
@@ -145,8 +250,10 @@ const MainAppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainAppContent />
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <MainAppContent />
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }
