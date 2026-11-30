@@ -20,6 +20,9 @@ import {
   Sparkles,
   X,
   ClipboardCheck,
+  Users,
+  Eye,
+  BookOpenCheck,
 } from 'lucide-react';
 
 interface MeetingsViewProps {
@@ -37,6 +40,9 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
     userProfile,
     sessionProgressMap,
     joinedClass,
+    teacherClasses,
+    activeClassCode,
+    classMembers,
     recordSessionAttendance,
     toggleSessionStep,
     recordSessionQuizScore,
@@ -44,10 +50,12 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
   } = useAuth();
 
   const isGuru = userProfile?.role === 'guru';
+  const activeTeacherClass = teacherClasses.find((c) => c.classCode === activeClassCode) || null;
 
   const [selectedMeetingId, setSelectedMeetingId] = useState<PertemuanId>(initialMeetingId);
   const [activeStepId, setActiveStepId] = useState<MeetingStepId>('s1');
   const [savingStep, setSavingStep] = useState<boolean>(false);
+  const [teacherPreviewQuiz, setTeacherPreviewQuiz] = useState<boolean>(false);
 
   // Embedded Per-Meeting Evaluation Quiz State
   const [quizStarted, setQuizStarted] = useState<boolean>(false);
@@ -65,6 +73,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
   // Reset quiz local state when switching between Pertemuan 1-4
   useEffect(() => {
     setQuizStarted(false);
+    setTeacherPreviewQuiz(false);
     setQIndex(0);
     setSelectedOption(null);
     setAnswerRevealed(false);
@@ -77,6 +86,20 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
   const progress = sessionProgressMap[activeMeeting.id];
   const activeStep =
     activeMeeting.steps.find((s) => s.stepId === activeStepId) || activeMeeting.steps[0];
+
+  const activeClassAttendedCount = classMembers.filter(
+    (mem) => mem.attendance?.[activeMeeting.id]
+  ).length;
+  const activeClassCompletedCount = classMembers.filter(
+    (mem) => mem.completedSessions?.[activeMeeting.id]
+  ).length;
+  const activeClassScores = classMembers
+    .map((mem) => mem.scores?.[activeMeeting.id])
+    .filter((v): v is number => typeof v === 'number');
+  const activeClassAvg =
+    activeClassScores.length > 0
+      ? Math.round(activeClassScores.reduce((a, b) => a + b, 0) / activeClassScores.length)
+      : null;
 
   const handleRecordAttendance = async () => {
     setSavingStep(true);
@@ -123,6 +146,10 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
       setSelectedOption(null);
       setAnswerRevealed(false);
     } else {
+      if (isGuru) {
+        setQuizCompleted(true);
+        return;
+      }
       setSavingQuiz(true);
       try {
         const finalCorrect = correctCount;
@@ -158,6 +185,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
           const isSelected = m.id === activeMeeting.id;
           const p = sessionProgressMap[m.id];
           const doneStepsCount = p?.completedSteps?.length || 0;
+          const classAttended = classMembers.filter((mem) => mem.attendance?.[m.id]).length;
           return (
             <button
               key={m.id}
@@ -180,7 +208,15 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 >
                   Pertemuan {m.meetingNumber}
                 </span>
-                {p?.completed ? (
+                {isGuru ? (
+                  <span
+                    className={`text-xs font-semibold tabular-nums ${
+                      isSelected ? 'text-amber-200' : 'text-slate-500'
+                    }`}
+                  >
+                    {classMembers.length > 0 ? `${classAttended}/${classMembers.length} Hadir` : m.duration}
+                  </span>
+                ) : p?.completed ? (
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold ${
                       isSelected ? 'text-emerald-300' : 'text-emerald-700'
@@ -220,6 +256,11 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300 font-bold">
+              {isGuru && (
+                <span className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-extrabold uppercase tracking-wider text-[11px]">
+                  Mode Fasilitator Guru
+                </span>
+              )}
               <span>Pertemuan {activeMeeting.meetingNumber} dari 4</span>
               <span aria-hidden="true">·</span>
               <span>{activeMeeting.pagesRef}</span>
@@ -228,11 +269,19 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 <Clock className="w-3.5 h-3.5" />
                 {activeMeeting.duration}
               </span>
-              {joinedClass && (
+              {!isGuru && joinedClass && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-emerald-300">
                     Kelas: {joinedClass.className} ({joinedClass.classCode})
+                  </span>
+                </>
+              )}
+              {isGuru && activeTeacherClass && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-emerald-300">
+                    Kelas Aktif: {activeTeacherClass.className} ({activeTeacherClass.classCode})
                   </span>
                 </>
               )}
@@ -252,7 +301,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             </p>
           </div>
 
-          {/* Projector Presentation Mode + Completion Toggle */}
+          {/* Projector Presentation Mode + Role-Specific Secondary Action */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
             <button
               type="button"
@@ -263,49 +312,93 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
               <span>Mode Presentasi (Proyektor)</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleToggleCompleteMeeting}
-              disabled={savingStep}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
-                progress?.completed
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30'
-                  : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{progress?.completed ? 'Pertemuan Tuntas' : 'Tandai Tuntas'}</span>
-            </button>
+            {isGuru ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('teacher')}
+                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Users className="w-4 h-4 text-amber-300" />
+                <span>Rekap &amp; PDF Kelas</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleToggleCompleteMeeting}
+                disabled={savingStep}
+                className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+                  progress?.completed
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30'
+                    : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{progress?.completed ? 'Pertemuan Tuntas' : 'Tandai Tuntas'}</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Status Summary Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-sky-800/60 text-xs tabular-nums">
-          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
-            <p className="text-slate-400">Kehadiran</p>
-            <p className={`font-bold mt-0.5 ${progress?.attended ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {progress?.attended ? 'Hadir Tercatat' : 'Belum Presensi'}
-            </p>
+        {isGuru ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-sky-800/60 text-xs tabular-nums">
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Kelas Aktif</p>
+              <p className="font-bold text-amber-300 mt-0.5 truncate">
+                {activeTeacherClass ? activeTeacherClass.classCode : 'Belum Dipilih'}
+              </p>
+            </div>
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Murid Hadir P{activeMeeting.meetingNumber}</p>
+              <p className="font-bold text-emerald-300 mt-0.5">
+                {classMembers.length > 0
+                  ? `${activeClassAttendedCount} / ${classMembers.length} Murid`
+                  : '0 Murid'}
+              </p>
+            </div>
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Rata-Rata Evaluasi P{activeMeeting.meetingNumber}</p>
+              <p className="font-bold text-sky-300 mt-0.5">
+                {activeClassAvg !== null ? `${activeClassAvg} / 100` : 'Belum Ada Nilai'}
+              </p>
+            </div>
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Murid Tuntas P{activeMeeting.meetingNumber}</p>
+              <p className="font-bold text-white mt-0.5">
+                {classMembers.length > 0
+                  ? `${activeClassCompletedCount} / ${classMembers.length} Murid`
+                  : '0 Murid'}
+              </p>
+            </div>
           </div>
-          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
-            <p className="text-slate-400">Langkah Selesai</p>
-            <p className="font-bold text-white mt-0.5">
-              {progress?.completedSteps?.length || 0} / 4 Langkah
-            </p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-sky-800/60 text-xs tabular-nums">
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Kehadiran</p>
+              <p className={`font-bold mt-0.5 ${progress?.attended ? 'text-emerald-300' : 'text-amber-300'}`}>
+                {progress?.attended ? 'Hadir Tercatat' : 'Belum Presensi'}
+              </p>
+            </div>
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Langkah Selesai</p>
+              <p className="font-bold text-white mt-0.5">
+                {progress?.completedSteps?.length || 0} / 4 Langkah
+              </p>
+            </div>
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Nilai Evaluasi</p>
+              <p className="font-bold text-sky-300 mt-0.5">
+                {progress?.quizTaken ? `${progress.quizScore} / 100` : 'Belum Dikerjakan'}
+              </p>
+            </div>
+            <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
+              <p className="text-slate-400">Status Pertemuan</p>
+              <p className={`font-bold mt-0.5 ${progress?.completed ? 'text-emerald-300' : 'text-slate-200'}`}>
+                {progress?.completed ? 'Selesai (Ceklis)' : 'Sedang Berlangsung'}
+              </p>
+            </div>
           </div>
-          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
-            <p className="text-slate-400">Nilai Evaluasi</p>
-            <p className="font-bold text-sky-300 mt-0.5">
-              {progress?.quizTaken ? `${progress.quizScore} / 100` : 'Belum Dikerjakan'}
-            </p>
-          </div>
-          <div className="bg-slate-950/50 rounded-xl px-3.5 py-2.5 border border-sky-800/50">
-            <p className="text-slate-400">Status Pertemuan</p>
-            <p className={`font-bold mt-0.5 ${progress?.completed ? 'text-emerald-300' : 'text-slate-200'}`}>
-              {progress?.completed ? 'Selesai (Ceklis)' : 'Sedang Berlangsung'}
-            </p>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Step-by-Step Classroom Flow */}
@@ -313,11 +406,11 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
         {/* Left Rail: 4 Sequential Steps */}
         <div className="lg:col-span-4 space-y-2.5">
           <h2 className="font-display font-bold text-sm text-slate-800 uppercase tracking-wider px-1">
-            Alur Belajar 4 Langkah
+            {isGuru ? 'Skenario Mengajar 4 Langkah' : 'Alur Belajar 4 Langkah'}
           </h2>
           {activeMeeting.steps.map((step) => {
             const isActive = step.stepId === activeStepId;
-            const isStepDone = progress?.completedSteps?.includes(step.stepId);
+            const isStepDone = !isGuru && progress?.completedSteps?.includes(step.stepId);
             return (
               <button
                 key={step.stepId}
@@ -325,7 +418,9 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 onClick={() => setActiveStepId(step.stepId)}
                 className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                   isActive
-                    ? 'bg-sky-50 border-sky-600 shadow-sm'
+                    ? isGuru
+                      ? 'bg-amber-50/70 border-amber-500 shadow-sm'
+                      : 'bg-sky-50 border-sky-600 shadow-sm'
                     : 'bg-white border-slate-200 hover:border-sky-300'
                 }`}
               >
@@ -335,14 +430,16 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                       isStepDone
                         ? 'bg-emerald-600 text-white'
                         : isActive
-                        ? 'bg-sky-700 text-white'
+                        ? isGuru
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-sky-700 text-white'
                         : 'bg-slate-100 text-slate-700'
                     }`}
                   >
                     {isStepDone ? <Check className="w-4 h-4" /> : step.stepNumber}
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-sky-700">
+                    <p className={`text-xs font-bold ${isGuru ? 'text-amber-800' : 'text-sky-700'}`}>
                       {step.phaseLabel} · {step.duration}
                     </p>
                     <h3 className="font-display font-bold text-sm text-slate-900 mt-0.5">
@@ -352,7 +449,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 </div>
                 <ChevronRight
                   className={`w-4 h-4 shrink-0 mt-1 ${
-                    isActive ? 'text-sky-700' : 'text-slate-400'
+                    isActive ? (isGuru ? 'text-amber-700' : 'text-sky-700') : 'text-slate-400'
                   }`}
                 />
               </button>
@@ -364,7 +461,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
         <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700">
+              <span className={`text-xs font-extrabold uppercase tracking-wider ${isGuru ? 'text-amber-800' : 'text-sky-700'}`}>
                 Langkah {activeStep.stepNumber} · {activeStep.phaseLabel} ({activeStep.duration})
               </span>
               <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
@@ -372,51 +469,61 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleToggleStep(activeStep.stepId)}
-              disabled={savingStep}
-              className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto ${
-                progress?.completedSteps?.includes(activeStep.stepId)
-                  ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                  : 'bg-slate-50 hover:bg-sky-50 border-slate-300 text-slate-800'
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>
-                {progress?.completedSteps?.includes(activeStep.stepId)
-                  ? 'Langkah Selesai'
-                  : 'Tandai Langkah Selesai'}
-              </span>
-            </button>
+            {isGuru ? (
+              <button
+                type="button"
+                onClick={() => onOpenPresentation(activeMeeting.id, activeStep.stepNumber - 1)}
+                className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition-colors"
+              >
+                <MonitorPlay className="w-4 h-4" />
+                <span>Tayangkan Slide Langkah {activeStep.stepNumber}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleToggleStep(activeStep.stepId)}
+                disabled={savingStep}
+                className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto ${
+                  progress?.completedSteps?.includes(activeStep.stepId)
+                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                    : 'bg-slate-50 hover:bg-sky-50 border-slate-300 text-slate-800'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {progress?.completedSteps?.includes(activeStep.stepId)
+                    ? 'Langkah Selesai'
+                    : 'Tandai Langkah Selesai'}
+                </span>
+              </button>
+            )}
           </div>
 
-          {/* Student & Teacher Instructions */}
+          {/* Student & Teacher Instructions (Role-Ordered) */}
           <div className="space-y-3">
-            <div className="p-4 rounded-2xl bg-sky-50/70 border border-sky-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed">
-              <p className="font-extrabold text-sky-900 mb-1">Panduan Murid:</p>
-              <p>{activeStep.studentInstruction}</p>
-            </div>
-
-            {isGuru && (
-              <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs sm:text-sm text-amber-950 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <p className="font-extrabold text-amber-900 mb-1">Panduan Mengajar Guru:</p>
+            {isGuru ? (
+              <>
+                <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed">
+                  <p className="font-extrabold text-amber-900 mb-1 flex items-center gap-1.5">
+                    <BookOpenCheck className="w-4 h-4" />
+                    <span>Skenario Mengajar Guru:</span>
+                  </p>
                   <p>{activeStep.teacherInstruction}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenPresentation(activeMeeting.id, activeStep.stepNumber - 1)}
-                  className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-center"
-                >
-                  <MonitorPlay className="w-3.5 h-3.5" />
-                  <span>Buka Slide Langkah Ini</span>
-                </button>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                  <span className="font-bold text-slate-800">Instruksi yang dilihat murid: </span>
+                  <span>{activeStep.studentInstruction}</span>
+                </div>
+              </>
+            ) : (
+              <div className="p-4 rounded-2xl bg-sky-50/70 border border-sky-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                <p className="font-extrabold text-sky-900 mb-1">Panduan Murid:</p>
+                <p>{activeStep.studentInstruction}</p>
               </div>
             )}
           </div>
 
-          {/* STEP 1: Presensi & Apersepsi Audio */}
+          {/* STEP 1: Presensi & Apersepsi Audio (Student Check-in vs Teacher Live Attendance Roster) */}
           {activeStep.stepId === 's1' && (
             <div className="space-y-5">
               <div className="p-5 rounded-2xl bg-[#f8f7f2] border border-amber-200/90 space-y-3">
@@ -451,34 +558,102 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={handleRecordAttendance}
-                  disabled={savingStep}
-                  className={`px-5 py-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer ${
-                    progress?.attended
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                      : 'bg-sky-700 hover:bg-sky-800 text-white shadow-sm'
-                  }`}
-                >
-                  <UserCheck className="w-4 h-4" />
-                  <span>
-                    {progress?.attended
-                      ? `Kehadiran Pertemuan ${activeMeeting.meetingNumber} Sudah Tercatat`
-                      : `Catat Kehadiran Pertemuan ${activeMeeting.meetingNumber} (+10 XP)`}
-                  </span>
-                </button>
+              {isGuru ? (
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-sky-700" />
+                      <h3 className="font-display font-bold text-sm text-slate-900">
+                        Pantauan Kehadiran Kelas P{activeMeeting.meetingNumber}{' '}
+                        {activeTeacherClass ? `(${activeTeacherClass.classCode})` : ''}
+                      </h3>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-700 tabular-nums">
+                      {activeClassAttendedCount}/{classMembers.length} Hadir
+                    </span>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveStepId('s2')}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>Lanjut ke Langkah 2</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
+                  {classMembers.length === 0 ? (
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        {activeClassCode
+                          ? `Belum ada murid di kelas ${activeClassCode}. Arahkan murid memasukkan Kode Kelas.`
+                          : 'Buat atau pilih kelas di Dashboard Guru untuk memantau presensi murid secara real-time.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('teacher')}
+                        className="font-bold text-sky-700 hover:underline cursor-pointer"
+                      >
+                        Kelola Kelas →
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                      {classMembers.map((mem) => {
+                        const isPresent = Boolean(mem.attendance?.[activeMeeting.id]);
+                        return (
+                          <div
+                            key={mem.studentUid}
+                            className="px-3 py-2 rounded-xl bg-white border border-slate-200 flex items-center justify-between text-xs"
+                          >
+                            <span className="font-semibold text-slate-800 truncate pr-2">
+                              {mem.displayName}
+                            </span>
+                            <span
+                              className={`font-bold shrink-0 ${
+                                isPresent ? 'text-emerald-700' : 'text-slate-400'
+                              }`}
+                            >
+                              {isPresent ? 'Hadir' : 'Belum'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveStepId('s2')}
+                      className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Lanjut ke Langkah 2</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleRecordAttendance}
+                    disabled={savingStep}
+                    className={`px-5 py-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                      progress?.attended
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'bg-sky-700 hover:bg-sky-800 text-white shadow-sm'
+                    }`}
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    <span>
+                      {progress?.attended
+                        ? `Kehadiran Pertemuan ${activeMeeting.meetingNumber} Sudah Tercatat`
+                        : `Catat Kehadiran Pertemuan ${activeMeeting.meetingNumber} (+10 XP)`}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveStepId('s2')}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Lanjut ke Langkah 2</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -559,10 +734,97 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
             </div>
           )}
 
-          {/* STEP 4: Embedded Per-Meeting Evaluation Quiz */}
+          {/* STEP 4: Embedded Per-Meeting Evaluation Quiz (Student Interactive vs Teacher Answer Key & Review) */}
           {activeStep.stepId === 's4' && (
             <div className="space-y-5">
-              {!quizStarted && !quizCompleted ? (
+              {isGuru && !teacherPreviewQuiz ? (
+                <div className="space-y-4">
+                  <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="font-display font-extrabold text-base text-slate-900 flex items-center gap-2">
+                        <ClipboardCheck className="w-5 h-5 text-amber-700" />
+                        <span>Kunci Jawaban &amp; Pembahasan Evaluasi P{activeMeeting.meetingNumber}</span>
+                      </h3>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {questions.length} butir soal evaluasi murid ({activeMeeting.pagesRef}). Gunakan untuk pembahasan bersama di kelas.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTeacherPreviewQuiz(true);
+                          setQuizStarted(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-sky-700" />
+                        <span>Simulasi Kuis</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('teacher')}
+                        className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Generator Soal AI</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {questions.map((q, idx) => (
+                      <div
+                        key={q.id}
+                        className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="font-display font-bold text-sm text-slate-900">
+                            {idx + 1}. {q.question}
+                          </p>
+                          {q.arabicPhrase && (
+                            <button
+                              type="button"
+                              onClick={() => speakArabic(q.arabicPhrase || '')}
+                              className="p-1.5 rounded-lg bg-white border border-slate-200 text-sky-700 hover:bg-sky-50 cursor-pointer shrink-0"
+                              title="Dengarkan pelafalan Arab"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        {q.arabicPhrase && (
+                          <p dir="rtl" className="font-arabic text-xl font-bold text-slate-900 text-right leading-loose">
+                            {q.arabicPhrase}
+                          </p>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {q.options.map((opt, optIdx) => {
+                            const isCorrect = optIdx === q.correctIndex;
+                            return (
+                              <div
+                                key={optIdx}
+                                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
+                                  isCorrect
+                                    ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
+                                    : 'bg-white border-slate-200 text-slate-600'
+                                }`}
+                              >
+                                <span>{opt}</span>
+                                {isCorrect && <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="text-xs text-amber-950 bg-amber-50/90 border border-amber-200/80 rounded-xl px-3 py-2">
+                          <strong className="text-amber-900">Pembahasan: </strong>
+                          {q.explanation}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : !quizStarted && !quizCompleted ? (
                 <div className="p-6 rounded-2xl bg-[#f8f7f2] border border-amber-300/80 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
@@ -615,10 +877,14 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                   </div>
                   <div>
                     <h3 className="font-display text-xl font-extrabold text-slate-900">
-                      Evaluasi Pertemuan {activeMeeting.meetingNumber} Selesai!
+                      {isGuru
+                        ? `Simulasi Kuis Pertemuan ${activeMeeting.meetingNumber} Selesai`
+                        : `Evaluasi Pertemuan ${activeMeeting.meetingNumber} Selesai!`}
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                      Hasil nilai dan status tuntas Anda telah disimpan{joinedClass ? ` ke kelas ${joinedClass.className}` : ''}.
+                      {isGuru
+                        ? 'Mode pratinjau guru — skor simulasi tidak disimpan ke data murid.'
+                        : `Hasil nilai dan status tuntas Anda telah disimpan${joinedClass ? ` ke kelas ${joinedClass.className}` : ''}.`}
                     </p>
                   </div>
 
@@ -631,7 +897,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                     </p>
                   </div>
 
-                  {Math.round((correctCount / questions.length) * 100) > 80 && (() => {
+                  {!isGuru && Math.round((correctCount / questions.length) * 100) > 80 && (() => {
                     const earnedBadge = MEETING_ACHIEVEMENT_BADGES.find(
                       (b) => b.meetingId === activeMeeting.id
                     );
@@ -660,13 +926,27 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                   })()}
 
                   <div className="flex flex-wrap justify-center gap-3">
+                    {isGuru && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTeacherPreviewQuiz(false);
+                          setQuizStarted(false);
+                          setQuizCompleted(false);
+                        }}
+                        className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer"
+                      >
+                        Kembali ke Kunci Jawaban
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={restartMeetingQuiz}
                       className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Ulangi Evaluasi</span>
+                      <span>{isGuru ? 'Ulangi Simulasi' : 'Ulangi Evaluasi'}</span>
                     </button>
 
                     {activeMeeting.meetingNumber < 4 && (
@@ -691,7 +971,22 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                     <span className="font-bold text-sky-800">
                       Soal {qIndex + 1} dari {questions.length} · Pertemuan {activeMeeting.meetingNumber}
                     </span>
-                    <span className="font-bold text-slate-700">Benar: {correctCount}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold text-slate-700">Benar: {correctCount}</span>
+                      {isGuru && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTeacherPreviewQuiz(false);
+                            setQuizStarted(false);
+                            setQuizCompleted(false);
+                          }}
+                          className="text-amber-800 hover:underline font-bold cursor-pointer"
+                        >
+                          Tutup Simulasi
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-3">

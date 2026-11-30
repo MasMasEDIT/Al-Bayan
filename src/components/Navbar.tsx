@@ -12,6 +12,8 @@ import {
   Award,
   Bookmark,
   Calendar,
+  KeyRound,
+  BookOpen,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -20,36 +22,40 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
-  const { currentUser, userProfile, logout, updateUserRole } = useAuth();
+  const { currentUser, userProfile, activeClassCode, logout, updateUserRole } = useAuth();
   const isGuru = userProfile?.role === 'guru';
+  const homeTab = isGuru ? 'teacher' : 'dashboard';
 
-  const topLinks = [
-    { id: 'dashboard', label: 'Beranda', icon: LayoutGrid },
-    { id: 'meetings', label: '4 Pertemuan', icon: Calendar },
-    { id: 'tutor', label: 'Ustadz AI', icon: BotMessageSquare },
-    { id: 'quiz', label: 'Kuis', icon: Award },
-    { id: 'saved', label: 'Kamus', icon: Bookmark },
-    ...(isGuru ? [{ id: 'teacher', label: 'Portal Guru', icon: BookOpenCheck }] : []),
-  ];
+  const topLinks = isGuru
+    ? [
+        { id: 'teacher', label: 'Dashboard Guru', icon: BookOpenCheck },
+        { id: 'meetings', label: 'Ruang Mengajar', icon: Calendar },
+        { id: 'dashboard', label: 'Materi & Media', icon: BookOpen },
+        { id: 'tutor', label: 'Ustadz AI', icon: BotMessageSquare },
+        { id: 'irab', label: "Bedah I'rab", icon: Sparkles },
+      ]
+    : [
+        { id: 'dashboard', label: 'Beranda', icon: LayoutGrid },
+        { id: 'meetings', label: '4 Pertemuan', icon: Calendar },
+        { id: 'tutor', label: 'Ustadz AI', icon: BotMessageSquare },
+        { id: 'quiz', label: 'Kuis', icon: Award },
+        { id: 'saved', label: 'Kamus', icon: Bookmark },
+      ];
 
   const handleToggleRole = async () => {
     const nextRole = isGuru ? 'siswa' : 'guru';
     await updateUserRole(nextRole);
-    if (nextRole === 'guru') {
-      setActiveTab('teacher');
-    } else if (activeTab === 'teacher') {
-      setActiveTab('dashboard');
-    }
+    setActiveTab(nextRole === 'guru' ? 'teacher' : 'dashboard');
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#071a2e]/95 backdrop-blur-md border-b border-amber-500/20 shadow-md shadow-black/20 text-white">
+    <header className="sticky top-0 z-40 bg-[#071a2e]/95 backdrop-blur-md border-b border-amber-500/20 shadow-md shadow-black/20 text-white print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 h-16">
           {/* Zone 1: Clean Single-Line Brand Mark */}
           <button
             type="button"
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => setActiveTab(homeTab)}
             className="flex items-center gap-2.5 cursor-pointer group whitespace-nowrap shrink-0 text-left"
           >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
@@ -65,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             </div>
           </button>
 
-          {/* Zone 2: Concise Primary Navigation (4–5 single-line items, never overflows) */}
+          {/* Zone 2: Role-Specific Primary Navigation */}
           <nav className="hidden md:flex items-center gap-1.5" aria-label="Navigasi utama">
             {topLinks.map((link) => {
               const Icon = link.icon;
@@ -77,7 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                   onClick={() => setActiveTab(link.id)}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
-                      ? link.id === 'teacher'
+                      ? link.id === 'teacher' || isGuru
                         ? 'bg-amber-400 text-slate-950 font-bold'
                         : 'bg-sky-600 text-white font-bold'
                       : 'text-slate-200 hover:text-white hover:bg-white/10'
@@ -90,16 +96,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             })}
           </nav>
 
-          {/* Zone 3: Compact User Controls & Beranda Shortcut on Mobile */}
+          {/* Zone 3: Role-Specific User Controls */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {activeTab !== 'dashboard' && (
+            {activeTab !== homeTab && (
               <button
                 type="button"
-                onClick={() => setActiveTab('dashboard')}
-                className="md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                onClick={() => setActiveTab(homeTab)}
+                className={`md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
+                  isGuru ? 'bg-amber-400 text-slate-950' : 'bg-sky-600 text-white'
+                }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Beranda</span>
+                <span>{isGuru ? 'Dashboard' : 'Beranda'}</span>
               </button>
             )}
 
@@ -117,30 +125,47 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
               {isGuru ? (
                 <>
                   <BookOpenCheck className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Guru</span>
+                  <span>Mode Guru</span>
                 </>
               ) : (
                 <>
                   <GraduationCap className="w-3.5 h-3.5 text-sky-300" />
-                  <span>Siswa</span>
+                  <span>Mode Siswa</span>
                 </>
               )}
               <RotateCw className="w-3 h-3 opacity-70" />
             </button>
 
-            {/* User Stats (Streak & XP) */}
+            {/* Right Status Pill: Classroom Code for Guru, Streak & XP for Siswa */}
             {userProfile && (
-              <div className="hidden lg:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-sky-800/50 text-xs tabular-nums whitespace-nowrap">
-                <span className="flex items-center gap-1 text-amber-300 font-semibold" title="Hari beruntun belajar">
-                  <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  <span>{userProfile.streak || 1} Hari</span>
-                </span>
-                <span className="text-slate-600" aria-hidden="true">|</span>
-                <span className="flex items-center gap-1 text-sky-300 font-semibold" title="Total XP">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{userProfile.xp || 0} XP</span>
-                </span>
-              </div>
+              isGuru ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('teacher')}
+                  title="Kelola kelas di Dashboard Guru"
+                  className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/70 border border-amber-400/30 text-xs whitespace-nowrap cursor-pointer hover:border-amber-400/60"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-slate-300 font-medium">
+                    {activeClassCode ? 'Kelas:' : 'Pendidik'}
+                  </span>
+                  {activeClassCode && (
+                    <span className="font-mono font-bold text-amber-300">{activeClassCode}</span>
+                  )}
+                </button>
+              ) : (
+                <div className="hidden lg:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-sky-800/50 text-xs tabular-nums whitespace-nowrap">
+                  <span className="flex items-center gap-1 text-amber-300 font-semibold" title="Hari beruntun belajar">
+                    <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span>{userProfile.streak || 1} Hari</span>
+                  </span>
+                  <span className="text-slate-600" aria-hidden="true">|</span>
+                  <span className="flex items-center gap-1 text-sky-300 font-semibold" title="Total XP">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{userProfile.xp || 0} XP</span>
+                  </span>
+                </div>
+              )
             )}
 
             {/* User Avatar */}

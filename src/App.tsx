@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Component, ErrorInfo, ReactNode, useState } from 'react';
+import React, { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { LoginView } from './components/LoginView';
@@ -22,7 +22,7 @@ import { QiraahView } from './components/QiraahView';
 import { MeetingsView } from './components/MeetingsView';
 import { PresentationModal } from './components/PresentationModal';
 import { MEETINGS_CURRICULUM } from './data/meetingsData';
-import { PertemuanId } from './types';
+import { PertemuanId, UserRole } from './types';
 import { Loader2, Sparkles, ShieldCheck, ArrowLeft, Calendar } from 'lucide-react';
 
 interface ErrorBoundaryState {
@@ -70,29 +70,51 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   }
 }
 
-const MODULE_LABELS: Record<string, string> = {
-  meetings: 'Ruang Belajar 4 Pertemuan',
-  games: 'Game Seru (XP)',
-  videos: 'Video Animasi Cerita',
-  mufrodat: "Maharah Istima' & Mufrodat Haji",
-  hiwar: 'Maharah Kalam: Hiwar & Kartu Gambar',
-  qiraah: "Maharah Qira'ah & Peta Manasik",
-  qawaid: "Maharah Kitabah & Anwa'ul Khabar",
-  irab: "Bedah Kalimat & I'rab AI",
-  quiz: 'Ujian & Kuis Evaluasi',
-  tutor: 'Tutor Ustadz Al-Bayan AI',
-  saved: 'Kamus Pribadi Saya',
-  teacher: 'Portal Guru & Rekap Kelas',
+const getModuleLabel = (tab: string, isGuru: boolean): string => {
+  if (tab === 'dashboard') return isGuru ? 'Materi & Media Mengajar' : 'Beranda Belajar';
+  if (tab === 'meetings') return isGuru ? 'Ruang Mengajar 4 Pertemuan' : 'Ruang Belajar 4 Pertemuan';
+  const labels: Record<string, string> = {
+    games: 'Game Seru (XP)',
+    videos: 'Video Animasi Cerita',
+    mufrodat: "Maharah Istima' & Mufrodat Haji",
+    hiwar: 'Maharah Kalam: Hiwar & Kartu Gambar',
+    qiraah: "Maharah Qira'ah & Peta Manasik",
+    qawaid: "Maharah Kitabah & Anwa'ul Khabar",
+    irab: "Bedah Kalimat & I'rab AI",
+    quiz: isGuru ? 'Bank Soal & Simulasi Kuis' : 'Ujian & Kuis Evaluasi',
+    tutor: 'Tutor Ustadz Al-Bayan AI',
+    saved: 'Kamus Pribadi Saya',
+    teacher: 'Dashboard Guru & Rekap Kelas',
+  };
+  return labels[tab] || 'Modul Belajar';
 };
 
 const MainAppContent: React.FC = () => {
-  const { currentUser, loading } = useAuth();
+  const { currentUser, userProfile, loading } = useAuth();
+  const isGuru = userProfile?.role === 'guru';
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [activeMeetingId, setActiveMeetingId] = useState<PertemuanId>('p1');
   const [presentationState, setPresentationState] = useState<{
     meetingId: PertemuanId;
     slideIndex: number;
   } | null>(null);
+  const lastRoleRef = useRef<UserRole | undefined>(undefined);
+
+  // Sync default landing workspace whenever user logs in or switches role (Guru <-> Siswa)
+  useEffect(() => {
+    if (!currentUser) {
+      lastRoleRef.current = undefined;
+      setActiveTab('dashboard');
+      return;
+    }
+    const role = userProfile?.role;
+    if (!role) return;
+
+    if (lastRoleRef.current !== role) {
+      lastRoleRef.current = role;
+      setActiveTab(role === 'guru' ? 'teacher' : 'dashboard');
+    }
+  }, [currentUser, userProfile?.role]);
 
   const handleOpenMeeting = (meetingId: PertemuanId) => {
     setActiveMeetingId(meetingId);
@@ -121,72 +143,75 @@ const MainAppContent: React.FC = () => {
     return <LoginView />;
   }
 
+  const effectiveTab = !isGuru && activeTab === 'teacher' ? 'dashboard' : activeTab;
+  const homeTab = isGuru ? 'teacher' : 'dashboard';
+
   const presentationMeeting = presentationState
     ? MEETINGS_CURRICULUM.find((m) => m.id === presentationState.meetingId) || MEETINGS_CURRICULUM[0]
     : null;
 
   return (
     <div className="min-h-screen bg-[#f8f7f2] flex flex-col selection:bg-amber-500 selection:text-slate-950">
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <Navbar activeTab={effectiveTab} setActiveTab={setActiveTab} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
-        {activeTab !== 'dashboard' && (
+        {effectiveTab !== homeTab && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('dashboard')}
+                onClick={() => setActiveTab(homeTab)}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-400 text-slate-800 hover:text-sky-900 text-xs font-bold transition-colors cursor-pointer shadow-xs"
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-sky-700" />
-                <span>Kembali ke Menu Beranda</span>
+                <span>{isGuru ? 'Kembali ke Dashboard Guru' : 'Kembali ke Menu Beranda'}</span>
               </button>
 
-              {activeTab !== 'meetings' && activeTab !== 'teacher' && (
+              {effectiveTab !== 'meetings' && effectiveTab !== 'teacher' && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('meetings')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Calendar className="w-3.5 h-3.5 text-sky-700" />
-                  <span>Kembali ke Ruang Pertemuan</span>
+                  <span>{isGuru ? 'Kembali ke Ruang Mengajar' : 'Kembali ke Ruang Pertemuan'}</span>
                 </button>
               )}
             </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-              <span>Beranda</span>
+              <span>{isGuru ? 'Dashboard Guru' : 'Beranda'}</span>
               <span aria-hidden="true">/</span>
-              <span className="font-bold text-slate-900">{MODULE_LABELS[activeTab] || 'Modul Belajar'}</span>
+              <span className="font-bold text-slate-900">{getModuleLabel(effectiveTab, isGuru)}</span>
             </div>
           </div>
         )}
 
-        {activeTab === 'dashboard' && (
+        {effectiveTab === 'dashboard' && (
           <DashboardView
             onNavigate={setActiveTab}
             onOpenMeeting={handleOpenMeeting}
             onOpenPresentation={handleOpenPresentation}
           />
         )}
-        {activeTab === 'meetings' && (
+        {effectiveTab === 'meetings' && (
           <MeetingsView
             initialMeetingId={activeMeetingId}
             onNavigate={setActiveTab}
             onOpenPresentation={handleOpenPresentation}
           />
         )}
-        {activeTab === 'games' && <GamesView />}
-        {activeTab === 'videos' && <VideoLearningView />}
-        {activeTab === 'mufrodat' && <MufrodatView />}
-        {activeTab === 'hiwar' && <HiwarView />}
-        {activeTab === 'qiraah' && <QiraahView />}
-        {activeTab === 'qawaid' && <QawaidView />}
-        {activeTab === 'irab' && <IrabAnalyzerView />}
-        {activeTab === 'quiz' && <QuizView />}
-        {activeTab === 'tutor' && <TutorChatView />}
-        {activeTab === 'saved' && <SavedWordsView />}
-        {activeTab === 'teacher' && (
+        {effectiveTab === 'games' && <GamesView />}
+        {effectiveTab === 'videos' && <VideoLearningView />}
+        {effectiveTab === 'mufrodat' && <MufrodatView />}
+        {effectiveTab === 'hiwar' && <HiwarView />}
+        {effectiveTab === 'qiraah' && <QiraahView />}
+        {effectiveTab === 'qawaid' && <QawaidView />}
+        {effectiveTab === 'irab' && <IrabAnalyzerView />}
+        {effectiveTab === 'quiz' && <QuizView />}
+        {effectiveTab === 'tutor' && <TutorChatView />}
+        {effectiveTab === 'saved' && <SavedWordsView />}
+        {effectiveTab === 'teacher' && isGuru && (
           <TeacherPortalView
             onOpenMeeting={handleOpenMeeting}
             onOpenPresentation={handleOpenPresentation}

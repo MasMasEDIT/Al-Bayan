@@ -57,11 +57,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     awardXP,
     sessionProgressMap,
     joinedClass,
+    teacherClasses,
+    activeClassCode,
+    classMembers,
     joinClassByCode,
     leaveJoinedClass,
     classroomNotice,
   } = useAuth();
   const isGuru = userProfile?.role === 'guru';
+  const activeTeacherClass = teacherClasses.find((c) => c.classCode === activeClassCode) || null;
+  const teacherAvgScore = (() => {
+    const keys: PertemuanId[] = ['p1', 'p2', 'p3', 'p4'];
+    let sum = 0;
+    let count = 0;
+    classMembers.forEach((m) => {
+      keys.forEach((k) => {
+        const sc = m.scores?.[k];
+        if (typeof sc === 'number') {
+          sum += sc;
+          count++;
+        }
+      });
+    });
+    return count > 0 ? Math.round(sum / count) : 0;
+  })();
 
   const [menuFilter, setMenuFilter] = useState<MenuFilter>('all');
   const [classCodeInput, setClassCodeInput] = useState<string>('');
@@ -363,191 +382,236 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
           </div>
 
-          {/* User Level Card */}
-          <div className="bg-slate-950/75 border border-sky-700/50 rounded-2xl p-5 min-w-[260px] backdrop-blur-md space-y-3">
-            <div className="flex items-center gap-3 pb-3 border-b border-sky-900/50">
-              <div className="w-10 h-10 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-sm ring-2 ring-amber-400/40">
-                {userProfile?.displayName?.[0] || 'S'}
+          {/* Right Hero Card: Educator Class Card (Guru) OR Student Level/XP/Streak/Lencana Card (Siswa) */}
+          {isGuru ? (
+            <div className="bg-slate-950/75 border border-amber-400/35 rounded-2xl p-5 min-w-[270px] backdrop-blur-md space-y-3">
+              <div className="flex items-center gap-3 pb-3 border-b border-sky-900/50">
+                <div className="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-sm shrink-0">
+                  <BookOpenCheck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-bold text-sm text-white truncate">{userProfile?.displayName}</p>
+                  <p className="text-xs text-amber-300 font-semibold truncate">
+                    {activeTeacherClass ? activeTeacherClass.className : 'Mode Pendidik MA XII'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="font-bold text-sm text-white line-clamp-1">{userProfile?.displayName}</p>
-                <p className="text-xs text-amber-300 font-medium">{levelTitle}</p>
+
+              <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                <div>
+                  <p className="text-[11px] text-slate-400">Kode Kelas</p>
+                  <p className="font-mono font-extrabold text-sm text-amber-300 mt-0.5">
+                    {activeClassCode || '-'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-400">Murid</p>
+                  <p className="font-bold text-sm text-white mt-0.5">{classMembers.length}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-400">Rata Nilai</p>
+                  <p className="font-bold text-sm text-sky-300 mt-0.5">
+                    {teacherAvgScore > 0 ? teacherAvgScore : '-'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('teacher')}
+                  className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors"
+                >
+                  Dashboard Guru
+                </button>
+                {onOpenPresentation && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPresentation('p1')}
+                    className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer flex items-center gap-1"
+                    title="Tampilkan Slide Proyektor"
+                  >
+                    <MonitorPlay className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Proyektor</span>
+                  </button>
+                )}
               </div>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-slate-200">
-                <span>Poin XP</span>
-                <span className="font-bold text-amber-300 tabular-nums">{currentXP} / {nextLevelXP} XP</span>
+          ) : (
+            <div className="bg-slate-950/75 border border-sky-700/50 rounded-2xl p-5 min-w-[260px] backdrop-blur-md space-y-3">
+              <div className="flex items-center gap-3 pb-3 border-b border-sky-900/50">
+                <div className="w-10 h-10 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-sm ring-2 ring-amber-400/40">
+                  {userProfile?.displayName?.[0] || 'S'}
+                </div>
+                <div>
+                  <p className="font-bold text-sm text-white line-clamp-1">{userProfile?.displayName}</p>
+                  <p className="text-xs text-amber-300 font-medium">{levelTitle}</p>
+                </div>
               </div>
-              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-amber-500 to-amber-300 rounded-full transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-slate-200">
+                  <span>Poin XP</span>
+                  <span className="font-bold text-amber-300 tabular-nums">{currentXP} / {nextLevelXP} XP</span>
+                </div>
+                <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-500 to-amber-300 rounded-full transition-all duration-500"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1 text-center tabular-nums">
+                <div>
+                  <div className="flex items-center justify-center gap-1 text-amber-400 font-bold text-sm sm:text-base">
+                    <Flame className="w-4 h-4 fill-amber-400 text-amber-400" />
+                    <span>{userProfile?.streak || 1} Hr</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300">Streak</p>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-center gap-1 text-sky-300 font-bold text-sm sm:text-base">
+                    <Trophy className="w-4 h-4 text-sky-400" />
+                    <span>{progressList.filter((p) => p.completed).length} Bab</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300">Tuntas</p>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-center gap-1 text-emerald-300 font-bold text-sm sm:text-base">
+                    <Award className="w-4 h-4 text-amber-300" />
+                    <span>
+                      {(['p1', 'p2', 'p3', 'p4'] as PertemuanId[]).filter((id) =>
+                        isMeetingBadgeUnlocked(sessionProgressMap[id])
+                      ).length}
+                      /4
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300">Lencana</p>
+                </div>
               </div>
             </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-1 text-center tabular-nums">
-              <div>
-                <div className="flex items-center justify-center gap-1 text-amber-400 font-bold text-sm sm:text-base">
-                  <Flame className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  <span>{userProfile?.streak || 1} Hr</span>
-                </div>
-                <p className="text-[11px] text-slate-300">Streak</p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-center gap-1 text-sky-300 font-bold text-sm sm:text-base">
-                  <Trophy className="w-4 h-4 text-sky-400" />
-                  <span>{progressList.filter((p) => p.completed).length} Bab</span>
-                </div>
-                <p className="text-[11px] text-slate-300">Tuntas</p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-center gap-1 text-emerald-300 font-bold text-sm sm:text-base">
-                  <Award className="w-4 h-4 text-amber-300" />
-                  <span>
-                    {(['p1', 'p2', 'p3', 'p4'] as PertemuanId[]).filter((id) =>
-                      isMeetingBadgeUnlocked(sessionProgressMap[id])
-                    ).length}
-                    /4
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-300">Lencana</p>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
-
-        {isGuru && (
-          <div className="mt-6 pt-4 border-t border-sky-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <span className="text-amber-300 flex items-center gap-2 font-semibold">
-              <BookOpenCheck className="w-4 h-4" />
-              <span>Mode Guru Aktif: Silabus 4 Maharah الحَجُّ وَالْعُمْرَةُ &amp; Generator Bank Soal</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('teacher')}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold transition-colors cursor-pointer self-start sm:self-auto flex items-center gap-1.5 shadow-md shadow-amber-500/20"
-            >
-              <span>Buka Portal Guru</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* ==================== KELAS SAYA & JALUR 4 PERTEMUAN ==================== */}
       <section className="space-y-4">
-        {/* Class Code Banner (Student Join / Active Class Info) */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold text-sky-800 uppercase tracking-wider">
-              <Users className="w-4 h-4 text-sky-700" />
-              <span>{isGuru ? 'Sinkronisasi Kelas Guru' : 'Kelas Belajar Saya'}</span>
-            </div>
-            {joinedClass ? (
-              <div>
-                <h2 className="font-display font-extrabold text-lg text-slate-900">
-                  {joinedClass.className}{' '}
-                  <span className="font-mono text-sm text-sky-700">({joinedClass.classCode})</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600">
-                  Pengampu: <strong>{joinedClass.teacherName}</strong> · Progres Pertemuan 1–4 otomatis masuk ke rekap guru.
-                </p>
+        {/* Class Code Banner (Student Join / Active Class Info) — Student Only (Teacher manages classes in Dashboard Guru) */}
+        {!isGuru && (
+          <>
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-bold text-sky-800 uppercase tracking-wider">
+                  <Users className="w-4 h-4 text-sky-700" />
+                  <span>Kelas Belajar Saya</span>
+                </div>
+                {joinedClass ? (
+                  <div>
+                    <h2 className="font-display font-extrabold text-lg text-slate-900">
+                      {joinedClass.className}{' '}
+                      <span className="font-mono text-sm text-sky-700">({joinedClass.classCode})</span>
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Pengampu: <strong>{joinedClass.teacherName}</strong> · Progres Pertemuan 1–4 otomatis masuk ke rekap guru.
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <h2 className="font-display font-bold text-base text-slate-900">
+                      Masukkan Kode Kelas dari Guru agar kehadiran &amp; nilai Pertemuan 1–4 tercatat
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Semua materi Pertemuan 1–4 tetap bisa langsung dibuka tanpa menunggu kode kelas.
+                    </p>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div>
-                <h2 className="font-display font-bold text-base text-slate-900">
-                  {isGuru
-                    ? 'Buat & bagikan Kode Kelas dari Portal Guru untuk memantau murid'
-                    : 'Masukkan Kode Kelas dari Guru agar kehadiran & nilai Pertemuan 1–4 tercatat'}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Semua materi Pertemuan 1–4 tetap bisa langsung dibuka tanpa menunggu kode kelas.
-                </p>
+
+              <div className="shrink-0">
+                {joinedClass ? (
+                  <button
+                    type="button"
+                    onClick={leaveJoinedClass}
+                    className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Ganti / Keluar Kelas</span>
+                  </button>
+                ) : (
+                  <form onSubmit={handleJoinClassSubmit} className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={classCodeInput}
+                        onChange={(e) => setClassCodeInput(e.target.value.toUpperCase())}
+                        placeholder="Kode (mis. HAJ401)"
+                        maxLength={10}
+                        className="pl-9 pr-3 py-2 rounded-xl border border-slate-300 focus:border-sky-600 focus:outline-none text-xs font-mono font-bold uppercase text-slate-900 w-44"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={joiningClass || classCodeInput.trim().length < 4}
+                      className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {joiningClass ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Memeriksa...</span>
+                        </>
+                      ) : (
+                        <span>Gabung Kelas</span>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+
+            {(joinFeedback || classroomNotice) && (
+              <div
+                className={`px-4 py-3 rounded-2xl text-xs font-medium border ${
+                  joinFeedback?.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}
+              >
+                {joinFeedback?.text || classroomNotice}
               </div>
             )}
-          </div>
 
-          {!isGuru && (
-            <div className="shrink-0">
-              {joinedClass ? (
-                <button
-                  type="button"
-                  onClick={leaveJoinedClass}
-                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Ganti / Keluar Kelas</span>
-                </button>
-              ) : (
-                <form onSubmit={handleJoinClassSubmit} className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={classCodeInput}
-                      onChange={(e) => setClassCodeInput(e.target.value.toUpperCase())}
-                      placeholder="Kode (mis. HAJ401)"
-                      maxLength={10}
-                      className="pl-9 pr-3 py-2 rounded-xl border border-slate-300 focus:border-sky-600 focus:outline-none text-xs font-mono font-bold uppercase text-slate-900 w-44"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={joiningClass || classCodeInput.trim().length < 4}
-                    className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    {joiningClass ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Memeriksa...</span>
-                      </>
-                    ) : (
-                      <span>Gabung Kelas</span>
-                    )}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-        </div>
+            <LearningJourney
+              sessionProgressMap={sessionProgressMap}
+              onOpenMeeting={onOpenMeeting}
+            />
 
-        {(joinFeedback || classroomNotice) && (
-          <div
-            className={`px-4 py-3 rounded-2xl text-xs font-medium border ${
-              joinFeedback?.type === 'ok'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-amber-50 border-amber-200 text-amber-950'
-            }`}
-          >
-            {joinFeedback?.text || classroomNotice}
-          </div>
+            <AchievementsPanel
+              sessionProgressMap={sessionProgressMap}
+              studentName={userProfile?.displayName}
+              onOpenMeeting={onOpenMeeting}
+            />
+          </>
         )}
-
-        <LearningJourney
-          sessionProgressMap={sessionProgressMap}
-          onOpenMeeting={onOpenMeeting}
-        />
-
-        <AchievementsPanel
-          sessionProgressMap={sessionProgressMap}
-          studentName={userProfile?.displayName}
-          onOpenMeeting={onOpenMeeting}
-        />
 
         {/* 4-Meeting Pathway Cards (All Open) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-sky-700" />
-              <span>Jalur Pembelajaran 4 Pertemuan (الحَجُّ وَالْعُمْرَةُ)</span>
+              <span>
+                {isGuru
+                  ? 'Materi & Kontrol 4 Pertemuan Kelas (الحَجُّ وَالْعُمْرَةُ)'
+                  : 'Jalur Pembelajaran 4 Pertemuan (الحَجُّ وَالْعُمْرَةُ)'}
+              </span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Seluruh pertemuan terbuka — ikuti langkah 1 hingga 4 tiap pertemuan lalu tandai ceklis tuntas.
+              {isGuru
+                ? 'Pantau kehadiran kelas tiap pertemuan, buka ruang mengajar 4 langkah, atau tayangkan slide proyektor.'
+                : 'Seluruh pertemuan terbuka — ikuti langkah 1 hingga 4 tiap pertemuan lalu tandai ceklis tuntas.'}
             </p>
           </div>
         </div>
@@ -556,11 +620,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {MEETINGS_CURRICULUM.map((m) => {
             const p = sessionProgressMap[m.id];
             const stepsDone = p?.completedSteps?.length || 0;
+            const totalClassStudents = classMembers.length;
+            const attendedStudents = classMembers.filter((mem) => mem.attendance?.[m.id]).length;
+            const completedStudents = classMembers.filter((mem) => mem.completedSessions?.[m.id]).length;
+            const meetingScores = classMembers
+              .map((mem) => mem.scores?.[m.id])
+              .filter((v): v is number => typeof v === 'number');
+            const meetingClassAvg =
+              meetingScores.length > 0
+                ? Math.round(meetingScores.reduce((a, b) => a + b, 0) / meetingScores.length)
+                : null;
+
             return (
               <div
                 key={m.id}
                 className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all ${
-                  p?.completed
+                  !isGuru && p?.completed
                     ? 'bg-emerald-50/40 border-emerald-300'
                     : 'bg-white border-slate-200 hover:border-sky-500 hover:shadow-md'
                 }`}
@@ -570,7 +645,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="font-extrabold uppercase tracking-wider text-sky-700">
                       Pertemuan {m.meetingNumber}
                     </span>
-                    {p?.completed ? (
+                    {!isGuru && p?.completed ? (
                       <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
                         <CheckCircle2 className="w-4 h-4" />
                         <span>Tuntas</span>
@@ -588,24 +663,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {m.maharahArabic}
                   </p>
 
-                  <div className="pt-2 border-t border-slate-100 grid grid-cols-3 gap-1 text-xs tabular-nums">
-                    <div>
-                      <p className="text-slate-400 text-[11px]">Presensi</p>
-                      <p className={`font-bold ${p?.attended ? 'text-emerald-700' : 'text-slate-600'}`}>
-                        {p?.attended ? 'Hadir' : 'Belum'}
-                      </p>
+                  {isGuru ? (
+                    <div className="pt-2 border-t border-slate-100 grid grid-cols-3 gap-1 text-xs tabular-nums">
+                      <div>
+                        <p className="text-slate-400 text-[11px]">Hadir</p>
+                        <p className="font-bold text-emerald-700">
+                          {totalClassStudents > 0 ? `${attendedStudents}/${totalClassStudents}` : '-'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400 text-[11px]">Rata Nilai</p>
+                        <p className="font-bold text-sky-800">
+                          {meetingClassAvg !== null ? meetingClassAvg : '-'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400 text-[11px]">Tuntas</p>
+                        <p className="font-bold text-slate-800">
+                          {totalClassStudents > 0 ? `${completedStudents}/${totalClassStudents}` : '-'}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-slate-400 text-[11px]">Langkah</p>
-                      <p className="font-bold text-slate-800">{stepsDone}/4</p>
+                  ) : (
+                    <div className="pt-2 border-t border-slate-100 grid grid-cols-3 gap-1 text-xs tabular-nums">
+                      <div>
+                        <p className="text-slate-400 text-[11px]">Presensi</p>
+                        <p className={`font-bold ${p?.attended ? 'text-emerald-700' : 'text-slate-600'}`}>
+                          {p?.attended ? 'Hadir' : 'Belum'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400 text-[11px]">Langkah</p>
+                        <p className="font-bold text-slate-800">{stepsDone}/4</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400 text-[11px]">Nilai</p>
+                        <p className="font-bold text-sky-800">
+                          {p?.quizTaken ? p.quizScore : '-'}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-slate-400 text-[11px]">Nilai</p>
-                      <p className="font-bold text-sky-800">
-                        {p?.quizTaken ? p.quizScore : '-'}
-                      </p>
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 pt-1">
@@ -614,7 +712,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => onOpenMeeting(m.id)}
                     className="flex-1 py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <span>{p?.completed ? 'Tinjau Pertemuan' : 'Buka Pertemuan'}</span>
+                    <span>
+                      {isGuru ? 'Ruang Mengajar' : p?.completed ? 'Tinjau Pertemuan' : 'Buka Pertemuan'}
+                    </span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                   {isGuru && onOpenPresentation && (
@@ -640,10 +740,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
               <LayoutGrid className="w-5 h-5 text-sky-700" />
-              <span>Semua Menu Pembelajaran</span>
+              <span>{isGuru ? 'Direktori Materi & Media Mengajar' : 'Semua Menu Pembelajaran'}</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Pilih materi, media interaktif, game XP, atau fitur AI langsung dari satu tempat di Beranda.
+              {isGuru
+                ? 'Buka modul buku ajar, teater animasi, game kelas, atau alat bantu AI untuk demonstrasi di depan kelas.'
+                : 'Pilih materi, media interaktif, game XP, atau fitur AI langsung dari satu tempat di Beranda.'}
             </p>
           </div>
 
@@ -711,86 +813,90 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Daily Mystery Gift & Interactive Quest Banner */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Mystery Gift Card */}
-        <div
-          onClick={handleClaimMystery}
-          className={`p-5 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
-            mysteryClaimed
-              ? 'bg-amber-50/80 border-amber-300 text-amber-950'
-              : 'bg-gradient-to-br from-amber-400 to-amber-500 border-amber-300 text-slate-950 shadow-lg shadow-amber-500/20 hover:scale-[1.01]'
-          }`}
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider">
-                {mysteryClaimed ? 'Klaim Berhasil' : 'Kotak Misteri Harian'}
-              </span>
-              <Gift className={`w-5 h-5 ${mysteryClaimed ? 'text-amber-700' : 'text-slate-950'}`} />
-            </div>
-            <h3 className="font-display font-extrabold text-base mt-2">
-              {mysteryClaimed ? 'Hadiah +15 XP Telah Masuk!' : 'Klaim Bonus Hikmah & XP'}
-            </h3>
-            <p className="text-xs sm:text-sm mt-1 leading-relaxed">
-              {mysteryClaimed
-                ? 'Kembali besok untuk membuka kotak misteri kosakata baru berikutnya!'
-                : 'Ketuk untuk membuka kata mutiara harian dan dapatkan bonus 15 XP instan!'}
-            </p>
-          </div>
+      {/* Daily Mystery Gift & Interactive Quest Banner (Student Only) */}
+      {!isGuru && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Mystery Gift Card */}
+            <div
+              onClick={handleClaimMystery}
+              className={`p-5 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
+                mysteryClaimed
+                  ? 'bg-amber-50/80 border-amber-300 text-amber-950'
+                  : 'bg-gradient-to-br from-amber-400 to-amber-500 border-amber-300 text-slate-950 shadow-lg shadow-amber-500/20 hover:scale-[1.01]'
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider">
+                    {mysteryClaimed ? 'Klaim Berhasil' : 'Kotak Misteri Harian'}
+                  </span>
+                  <Gift className={`w-5 h-5 ${mysteryClaimed ? 'text-amber-700' : 'text-slate-950'}`} />
+                </div>
+                <h3 className="font-display font-extrabold text-base mt-2">
+                  {mysteryClaimed ? 'Hadiah +15 XP Telah Masuk!' : 'Klaim Bonus Hikmah & XP'}
+                </h3>
+                <p className="text-xs sm:text-sm mt-1 leading-relaxed">
+                  {mysteryClaimed
+                    ? 'Kembali besok untuk membuka kotak misteri kosakata baru berikutnya!'
+                    : 'Ketuk untuk membuka kata mutiara harian dan dapatkan bonus 15 XP instan!'}
+                </p>
+              </div>
 
-          <div className="mt-4 pt-2 border-t border-black/10 flex items-center justify-between text-xs font-bold">
-            <span>{mysteryClaimed ? 'Sudah Diklaim Hari Ini' : 'Buka Sekarang'}</span>
-            {mysteryClaimed ? <Check className="w-4 h-4 text-sky-700" /> : <ArrowRight className="w-4 h-4" />}
-          </div>
-        </div>
-
-        {/* Quest 1: Video Animasi */}
-        <div
-          onClick={() => onNavigate('videos')}
-          className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-sky-500 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
-        >
-          <div>
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span className="font-bold text-sky-700">Misi Teater Animasi</span>
-              <span className="font-bold text-amber-700 tabular-nums">+20 XP</span>
+              <div className="mt-4 pt-2 border-t border-black/10 flex items-center justify-between text-xs font-bold">
+                <span>{mysteryClaimed ? 'Sudah Diklaim Hari Ini' : 'Buka Sekarang'}</span>
+                {mysteryClaimed ? <Check className="w-4 h-4 text-sky-700" /> : <ArrowRight className="w-4 h-4" />}
+              </div>
             </div>
-            <h3 className="font-display font-bold text-base text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
-              Kisah Umrah, Salim-Jamil &amp; Shalih
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Putar animasi cerita bersuara narator Arab &amp; taklukkan kuis tiap episode Maharah.
-            </p>
-          </div>
-          <div className="mt-4 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-800">
-            <span>Tonton Animasi</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </div>
 
-        {/* Quest 2: Simulasi Chat Hiwar */}
-        <div
-          onClick={() => onNavigate('hiwar')}
-          className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-sky-500 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
-        >
-          <div>
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span className="font-bold text-sky-700">Misi Maharah Kalam</span>
-              <span className="font-bold text-amber-700 tabular-nums">+25 XP</span>
+            {/* Quest 1: Video Animasi */}
+            <div
+              onClick={() => onNavigate('videos')}
+              className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-sky-500 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
+            >
+              <div>
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span className="font-bold text-sky-700">Misi Teater Animasi</span>
+                  <span className="font-bold text-amber-700 tabular-nums">+20 XP</span>
+                </div>
+                <h3 className="font-display font-bold text-base text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
+                  Kisah Umrah, Salim-Jamil &amp; Shalih
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Putar animasi cerita bersuara narator Arab &amp; taklukkan kuis tiap episode Maharah.
+                </p>
+              </div>
+              <div className="mt-4 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-800">
+                <span>Tonton Animasi</span>
+                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </div>
             </div>
-            <h3 className="font-display font-bold text-base text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
-              Roleplay Salim &amp; Jamil + Kartu Gambar
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Berlatih dialog liburan di Makkah-Madinah serta deskripsi lisan Masjid Nabawi &amp; Gua Hira.
-            </p>
+
+            {/* Quest 2: Simulasi Chat Hiwar */}
+            <div
+              onClick={() => onNavigate('hiwar')}
+              className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-sky-500 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
+            >
+              <div>
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span className="font-bold text-sky-700">Misi Maharah Kalam</span>
+                  <span className="font-bold text-amber-700 tabular-nums">+25 XP</span>
+                </div>
+                <h3 className="font-display font-bold text-base text-slate-900 mt-2 group-hover:text-sky-800 transition-colors">
+                  Roleplay Salim &amp; Jamil + Kartu Gambar
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Berlatih dialog liburan di Makkah-Madinah serta deskripsi lisan Masjid Nabawi &amp; Gua Hira.
+                </p>
+              </div>
+              <div className="mt-4 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-800">
+                <span>Mulai Roleplay</span>
+                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
           </div>
-          <div className="mt-4 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-800">
-            <span>Mulai Roleplay</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </div>
-      </div>
+        </>
+      )}
 
       {/* Rotating Daily Mahfudzot / Hadits Audio Player */}
       <div className="bg-gradient-to-r from-amber-50 via-white to-amber-50/60 border border-amber-300/60 rounded-3xl p-6 shadow-sm">
@@ -840,116 +946,117 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Target Belajar Santri (Daily Goals) & Leaderboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        
-        {/* Left: Target Belajar Harian */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Target className="w-5 h-5 text-sky-600" />
-              <h3 className="font-display font-bold text-base text-slate-900">
-                Target Capaian Belajar Harian Santri
-              </h3>
-            </div>
-            <span className="text-xs text-slate-500">Target Hari Ini</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Goal 1: Mufrodat */}
-            <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-sky-800">
-                  Target 1
-                </span>
-                <p className="font-display font-bold text-sm text-slate-900 mt-1">Hafalan Mufrodat</p>
-                <p className="text-xs text-slate-600 mt-0.5">5 kata dengan mnemonic</p>
+      {/* Target Belajar Santri (Daily Goals) & Leaderboard (Student Only) */}
+      {!isGuru && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {/* Left: Target Belajar Harian */}
+          <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Target className="w-5 h-5 text-sky-600" />
+                <h3 className="font-display font-bold text-base text-slate-900">
+                  Target Capaian Belajar Harian Santri
+                </h3>
               </div>
-              <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs tabular-nums">
-                <span className="font-bold text-sky-800">{savedWords.length}/5 Kata</span>
-                <span className="text-xs text-sky-700 font-semibold">{savedWords.length >= 5 ? 'Tercapai' : `${Math.round((savedWords.length / 5) * 100)}%`}</span>
-              </div>
+              <span className="text-xs text-slate-500">Target Hari Ini</span>
             </div>
 
-            {/* Goal 2: Nahwu Lab */}
-            <div className="p-4 rounded-2xl bg-sky-50/40 border border-sky-100 flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-sky-800">
-                  Target 2
-                </span>
-                <p className="font-display font-bold text-sm text-slate-900 mt-1">Eksperimen Nahwu</p>
-                <p className="text-xs text-slate-600 mt-0.5">1 simulasi rumus visual</p>
-              </div>
-              <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs">
-                <span className="font-bold text-sky-800">Lab Nahwu</span>
-                <span className="text-xs text-sky-700 font-semibold">Siap Diuji</span>
-              </div>
-            </div>
-
-            {/* Goal 3: Kuis & Ujian */}
-            <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-100 flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-amber-800">
-                  Target 3
-                </span>
-                <p className="font-display font-bold text-sm text-slate-900 mt-1">Uji Kompetensi</p>
-                <p className="text-xs text-slate-600 mt-0.5">1 evaluasi kuis harian</p>
-              </div>
-              <div className="mt-4 pt-2 border-t border-amber-100 flex items-center justify-between text-xs tabular-nums">
-                <span className="font-bold text-amber-800">{quizResults.length}/1 Kuis</span>
-                <span className="text-xs text-amber-700 font-semibold">{quizResults.length > 0 ? 'Tuntas' : '0%'}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Papan Peringkat Santri (Leaderboard) */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-amber-600" />
-              <h3 className="font-display font-bold text-base text-slate-900">
-                Peringkat Santri MA
-              </h3>
-            </div>
-            <span className="text-xs text-slate-500">Pekan Ini</span>
-          </div>
-
-          <div className="space-y-2.5">
-            {santriLeaderboard.map((s) => (
-              <div
-                key={s.rank}
-                className={`p-2.5 rounded-xl border flex items-center justify-between text-xs ${
-                  s.rank === 1
-                    ? 'bg-amber-50/60 border-amber-200 text-amber-950 font-bold'
-                    : 'bg-slate-50/60 border-slate-100 text-slate-700'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs tabular-nums ${
-                    s.rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    {s.rank}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Goal 1: Mufrodat */}
+              <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-bold text-sky-800">
+                    Target 1
                   </span>
-                  <div>
-                    <p className="font-bold text-slate-900 leading-tight">{s.name}</p>
-                    <p className="text-xs text-slate-500">{s.madrasah}</p>
+                  <p className="font-display font-bold text-sm text-slate-900 mt-1">Hafalan Mufrodat</p>
+                  <p className="text-xs text-slate-600 mt-0.5">5 kata dengan mnemonic</p>
+                </div>
+                <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs tabular-nums">
+                  <span className="font-bold text-sky-800">{savedWords.length}/5 Kata</span>
+                  <span className="text-xs text-sky-700 font-semibold">{savedWords.length >= 5 ? 'Tercapai' : `${Math.round((savedWords.length / 5) * 100)}%`}</span>
+                </div>
+              </div>
+
+              {/* Goal 2: Nahwu Lab */}
+              <div className="p-4 rounded-2xl bg-sky-50/40 border border-sky-100 flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-bold text-sky-800">
+                    Target 2
+                  </span>
+                  <p className="font-display font-bold text-sm text-slate-900 mt-1">Eksperimen Nahwu</p>
+                  <p className="text-xs text-slate-600 mt-0.5">1 simulasi rumus visual</p>
+                </div>
+                <div className="mt-4 pt-2 border-t border-sky-100 flex items-center justify-between text-xs">
+                  <span className="font-bold text-sky-800">Lab Nahwu</span>
+                  <span className="text-xs text-sky-700 font-semibold">Siap Diuji</span>
+                </div>
+              </div>
+
+              {/* Goal 3: Kuis & Ujian */}
+              <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-100 flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-bold text-amber-800">
+                    Target 3
+                  </span>
+                  <p className="font-display font-bold text-sm text-slate-900 mt-1">Uji Kompetensi</p>
+                  <p className="text-xs text-slate-600 mt-0.5">1 evaluasi kuis harian</p>
+                </div>
+                <div className="mt-4 pt-2 border-t border-amber-100 flex items-center justify-between text-xs tabular-nums">
+                  <span className="font-bold text-amber-800">{quizResults.length}/1 Kuis</span>
+                  <span className="text-xs text-amber-700 font-semibold">{quizResults.length > 0 ? 'Tuntas' : '0%'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Papan Peringkat Santri (Leaderboard) */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-amber-600" />
+                <h3 className="font-display font-bold text-base text-slate-900">
+                  Peringkat Santri MA
+                </h3>
+              </div>
+              <span className="text-xs text-slate-500">Pekan Ini</span>
+            </div>
+
+            <div className="space-y-2.5">
+              {santriLeaderboard.map((s) => (
+                <div
+                  key={s.rank}
+                  className={`p-2.5 rounded-xl border flex items-center justify-between text-xs ${
+                    s.rank === 1
+                      ? 'bg-amber-50/60 border-amber-200 text-amber-950 font-bold'
+                      : 'bg-slate-50/60 border-slate-100 text-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs tabular-nums ${
+                      s.rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {s.rank}
+                    </span>
+                    <div>
+                      <p className="font-bold text-slate-900 leading-tight">{s.name}</p>
+                      <p className="text-xs text-slate-500">{s.madrasah}</p>
+                    </div>
+                  </div>
+
+                  <div className="text-right tabular-nums">
+                    <span className="font-extrabold text-sky-800">{s.xp} XP</span>
+                    <p className="text-xs text-amber-700 font-semibold">{s.badge}</p>
                   </div>
                 </div>
+              ))}
+            </div>
 
-                <div className="text-right tabular-nums">
-                  <span className="font-extrabold text-sky-800">{s.xp} XP</span>
-                  <p className="text-xs text-amber-700 font-semibold">{s.badge}</p>
-                </div>
-              </div>
-            ))}
+            <p className="text-xs text-slate-600 text-center pt-1 tabular-nums">
+              Poin Anda saat ini: <strong className="text-sky-800">{currentXP} XP</strong>
+            </p>
           </div>
-
-          <p className="text-xs text-slate-600 text-center pt-1 tabular-nums">
-            Poin Anda saat ini: <strong className="text-sky-800">{currentXP} XP</strong>
-          </p>
         </div>
-      </div>
+      )}
 
       {/* 4 Maharah Kurikulum Buku Ajar الحج والعمرة */}
       <div className="space-y-4">
