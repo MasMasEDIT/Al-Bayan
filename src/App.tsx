@@ -284,7 +284,9 @@ const MainAppContent: React.FC = () => {
       {presentationMeeting && presentationState && (
         <PresentationModal
           meeting={presentationMeeting}
+          allMeetings={MEETINGS_CURRICULUM}
           initialSlideIndex={presentationState.slideIndex}
+          onSelectMeeting={(meetingId) => setPresentationState({ meetingId, slideIndex: 0 })}
           onClose={() => setPresentationState(null)}
         />
       )}

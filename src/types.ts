@@ -62,13 +62,45 @@ export interface PresentationSlide {
   arabic?: string;
   transliteration?: string;
   meaning?: string;
-  bulletPoints: string[];
+  bulletPoints?: string[];
   teacherNote: string;
   imageGrid?: {
     arabic: string;
     transliteration: string;
     meaning: string;
     imageUrl: string;
+    captionArabic?: string;
+    captionIndo?: string;
+  }[];
+  youtubeEmbed?: {
+    youtubeId: string;
+    youtubeUrl?: string;
+    qrUrl?: string;
+    thumbUrl?: string;
+    caption?: string;
+  };
+  passageLines?: {
+    arabic: string;
+    transliteration?: string;
+    indonesian: string;
+  }[];
+  dialogueTurns?: {
+    speaker: string;
+    arabicSpeaker: string;
+    arabic: string;
+    transliteration?: string;
+    meaning: string;
+  }[];
+  interactivePrompts?: {
+    badge?: string;
+    promptArabic: string;
+    promptIndo?: string;
+    answerArabic: string;
+    answerIndo: string;
+  }[];
+  rubricItems?: {
+    aspect: string;
+    weight: number;
   }[];
 }
 
