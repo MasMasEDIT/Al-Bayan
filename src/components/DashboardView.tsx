@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { speakArabic } from '../lib/audio';
 import { MEETINGS_CURRICULUM } from '../data/meetingsData';
+import { BOOK_METADATA, MUFRODAT_DATA } from '../data/learningData';
 import { PertemuanId } from '../types';
 import { LearningJourney } from './LearningJourney';
 import { AchievementsPanel, isMeetingBadgeUnlocked } from './AchievementsPanel';
@@ -200,7 +201,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       category: 'maharah' as const,
       title: 'Mufrodat Haji',
       subtitle: 'Istima’ & Flashcard · Hlm. 4–7',
-      desc: '22 kosakata perjalanan umrah & audio pelafalan penutur.',
+      desc: `${MUFRODAT_DATA.length} kosakata bergambar perjalanan umrah & audio pelafalan penutur.`,
       icon: BookOpen,
       tone: 'bg-sky-50 text-sky-800',
     },
@@ -314,7 +315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       judul: "Maharah Istima' · Mufrodat & Audio Al-'Umrah",
       fokus: 'Kosakata Manasik Hlm. 5 & Simak Kisah Perjalanan Umrah',
       completed: progressList.some((p) => p.category === 'mufrodat' && p.completed),
-      totalItems: '22 Kosakata + Audio',
+      totalItems: `${MUFRODAT_DATA.length} Kosakata + Gambar`,
       level: 'Hlm. 4–7',
     },
     {
@@ -503,7 +504,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Class Code Banner (Student Join / Active Class Info) — Student Only (Teacher manages classes in Dashboard Guru) */}
         {!isGuru && (
           <>
-            <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div
+              data-tour="student-join-class"
+              className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            >
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-xs font-bold text-sky-800 uppercase tracking-wider">
                   <Users className="w-4 h-4 text-sky-700" />
@@ -585,21 +589,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             )}
 
-            <LearningJourney
-              sessionProgressMap={sessionProgressMap}
-              onOpenMeeting={onOpenMeeting}
-            />
+            <div data-tour="student-learning-journey" className="space-y-4">
+              <LearningJourney
+                sessionProgressMap={sessionProgressMap}
+                onOpenMeeting={onOpenMeeting}
+              />
 
-            <AchievementsPanel
-              sessionProgressMap={sessionProgressMap}
-              studentName={userProfile?.displayName}
-              onOpenMeeting={onOpenMeeting}
-            />
+              <AchievementsPanel
+                sessionProgressMap={sessionProgressMap}
+                studentName={userProfile?.displayName}
+                onOpenMeeting={onOpenMeeting}
+              />
+            </div>
           </>
         )}
 
         {/* 4-Meeting Pathway Cards (All Open) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+        <div data-tour="student-4-meetings" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-sky-700" />
@@ -733,10 +740,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             );
           })}
         </div>
+        </div>
       </section>
 
       {/* ==================== UNIFIED BERANDA MENU HUB ==================== */}
-      <section className="space-y-4">
+      <section data-tour="student-menu-hub" className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
@@ -1115,6 +1123,84 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Identitas Buku Ajar, Kata Pengantar & Daftar Rujukan (Hlm. 1–3 & 28) */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 shadow-xs">
+        <div className="flex flex-col md:flex-row gap-6 items-start">
+          {/* Cover Buku Ajar (Hlm. 1) */}
+          <div className="w-full md:w-52 shrink-0">
+            <div className="rounded-2xl overflow-hidden border border-amber-300/80 bg-[#FAF4E8] shadow-sm">
+              <img
+                src={BOOK_METADATA.coverImage}
+                alt={`Sampul ${BOOK_METADATA.title}`}
+                className="w-full h-auto object-cover block"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 text-center mt-2 font-medium">
+              Hlm. 1 · Sampul Buku Ajar
+            </p>
+          </div>
+
+          {/* Info Buku, Kata Pengantar, Daftar Isi & Daftar Rujukan */}
+          <div className="flex-1 space-y-5 min-w-0">
+            <div className="border-b border-slate-100 pb-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-amber-800">
+                <span>Hlm. 1–3 &amp; 28</span>
+                <span aria-hidden="true">·</span>
+                <span>{BOOK_METADATA.dateLocation}</span>
+              </div>
+              <h2 className="font-display text-xl font-extrabold text-slate-900 mt-1 flex flex-wrap items-baseline gap-2">
+                <span>{BOOK_METADATA.title}</span>
+                <span className="font-arabic text-2xl text-sky-800">{BOOK_METADATA.arabicTitle}</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                {BOOK_METADATA.subtitle} · Penyusun: <strong className="text-slate-900">{BOOK_METADATA.author}</strong> ({BOOK_METADATA.offering})
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Mata Kuliah <strong className="text-slate-700">{BOOK_METADATA.course}</strong> · Dosen Pengampu: <strong className="text-slate-700">{BOOK_METADATA.lecturer}</strong>
+              </p>
+            </div>
+
+            <div className="bg-[#FAF4E8]/70 rounded-2xl border border-amber-200/70 p-4 space-y-1.5">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                Kata Pengantar (Hlm. 2)
+              </p>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                {BOOK_METADATA.kataPengantar}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-slate-200/80 p-4 space-y-2.5 bg-slate-50/50">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-sky-800">
+                  Daftar Isi 4 Maharah (Hlm. 3)
+                </p>
+                <ul className="space-y-1.5 text-xs text-slate-700">
+                  {BOOK_METADATA.daftarIsi.map((item) => (
+                    <li key={item.label} className="flex items-start justify-between gap-2">
+                      <span className="font-medium leading-snug">{item.label}</span>
+                      <span className="font-bold text-sky-700 shrink-0 tabular-nums">{item.pages}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 p-4 space-y-2.5 bg-slate-50/50">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  Daftar Rujukan (Hlm. 28)
+                </p>
+                <ul className="space-y-2 text-xs text-slate-700 list-disc pl-4">
+                  {BOOK_METADATA.daftarRujukan.map((ref) => (
+                    <li key={ref} className="leading-relaxed">
+                      {ref}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Copyright Attribution */}
       <div className="text-center text-xs text-slate-400 pt-2">

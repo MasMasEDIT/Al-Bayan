@@ -23,6 +23,12 @@ import { MeetingsView } from './components/MeetingsView';
 import { PresentationModal } from './components/PresentationModal';
 import { MEETINGS_CURRICULUM } from './data/meetingsData';
 import { PertemuanId } from './types';
+import {
+  hasSeenWalkthrough,
+  launchWalkthroughTour,
+  markWalkthroughSeen,
+} from './utils/walkthroughTour';
+import type { Tour } from 'intro.js/src/packages/tour/tour';
 import { Loader2, Sparkles, ShieldCheck, ArrowLeft, Calendar } from 'lucide-react';
 
 interface ErrorBoundaryState {
@@ -98,7 +104,9 @@ const MainAppContent: React.FC = () => {
     meetingId: PertemuanId;
     slideIndex: number;
   } | null>(null);
+  const [manualTourRequested, setManualTourRequested] = useState<boolean>(false);
   const lastEffectiveGuruRef = useRef<boolean | undefined>(undefined);
+  const activeTourRef = useRef<Tour | null>(null);
 
   // Sync default landing workspace whenever user logs in or teacher toggles Student Preview
   useEffect(() => {
@@ -113,6 +121,65 @@ const MainAppContent: React.FC = () => {
       setActiveTab(isGuru ? 'teacher' : 'dashboard');
     }
   }, [currentUser, userProfile?.role, isGuru]);
+
+  const effectiveTab = !isGuru && activeTab === 'teacher' ? 'dashboard' : activeTab;
+  const homeTab = isGuru ? 'teacher' : 'dashboard';
+
+  // Auto-launch intro.js walkthrough on first login for each user & role, or on manual replay
+  useEffect(() => {
+    if (loading || !currentUser || !userProfile?.role || presentationState) return;
+    if (effectiveTab !== homeTab) return;
+
+    const tourRole = isGuru ? 'guru' : 'siswa';
+    const shouldAutoStart = !isStudentPreview && !hasSeenWalkthrough(currentUser.uid, tourRole);
+    if (!shouldAutoStart && !manualTourRequested) return;
+
+    const timer = window.setTimeout(() => {
+      if (activeTourRef.current?.isActive()) {
+        void activeTourRef.current.exit(true);
+      }
+      activeTourRef.current = launchWalkthroughTour({
+        role: tourRole,
+        displayName: userProfile.displayName,
+        onFinished: () => {
+          markWalkthroughSeen(currentUser.uid, tourRole);
+          activeTourRef.current = null;
+        },
+      });
+      if (manualTourRequested) {
+        setManualTourRequested(false);
+      }
+    }, manualTourRequested ? 180 : 650);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    loading,
+    currentUser,
+    userProfile?.role,
+    userProfile?.displayName,
+    isGuru,
+    isStudentPreview,
+    effectiveTab,
+    homeTab,
+    presentationState,
+    manualTourRequested,
+  ]);
+
+  // Clean up any open tour when user logs out
+  useEffect(() => {
+    if (!currentUser && activeTourRef.current?.isActive()) {
+      void activeTourRef.current.exit(true);
+      activeTourRef.current = null;
+    }
+  }, [currentUser]);
+
+  const handleStartTour = () => {
+    setPresentationState(null);
+    setActiveTab(homeTab);
+    setManualTourRequested(true);
+  };
 
   const handleOpenMeeting = (meetingId: PertemuanId) => {
     setActiveMeetingId(meetingId);
@@ -141,16 +208,13 @@ const MainAppContent: React.FC = () => {
     return <LoginView />;
   }
 
-  const effectiveTab = !isGuru && activeTab === 'teacher' ? 'dashboard' : activeTab;
-  const homeTab = isGuru ? 'teacher' : 'dashboard';
-
   const presentationMeeting = presentationState
     ? MEETINGS_CURRICULUM.find((m) => m.id === presentationState.meetingId) || MEETINGS_CURRICULUM[0]
     : null;
 
   return (
     <div className="min-h-screen bg-[#f8f7f2] flex flex-col selection:bg-amber-500 selection:text-slate-950">
-      <Navbar activeTab={effectiveTab} setActiveTab={setActiveTab} />
+      <Navbar activeTab={effectiveTab} setActiveTab={setActiveTab} onStartTour={handleStartTour} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
         {effectiveTab !== homeTab && (

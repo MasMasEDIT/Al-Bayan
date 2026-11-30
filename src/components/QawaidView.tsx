@@ -87,6 +87,18 @@ export const QawaidView: React.FC = () => {
   // Simulator 2: Kesesuaian Dhamir Rabith (PDF Halaman 24)
   const [subjectType, setSubjectType] = useState<'mufrad' | 'mutsanna' | 'jamak'>('mufrad');
 
+  // Latihan Tulis Sendiri Halaman 27 (طواف، منى، المسجد، السعي)
+  const [showWritePractice, setShowWritePractice] = useState<boolean>(false);
+  const [p27Inputs, setP27Inputs] = useState<Record<string, { ismiyyah: string; filiyyah: string }>>(() => {
+    try {
+      const saved = localStorage.getItem('albayan_p27_writing');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [p27Saved, setP27Saved] = useState<boolean>(false);
+
   const currentLesson = QAWAID_DATA.find((l) => l.id === selectedLessonId) || QAWAID_DATA[0];
   const activeKhabar = AL_HAJJ_KHABAR_MODES[khabarMode];
 
@@ -333,13 +345,22 @@ export const QawaidView: React.FC = () => {
 
           {/* Contoh Kalimat Ismiyyah & Fi'liyyah untuk 4 Kata Hlm. 27 */}
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <div>
-              <h3 className="font-extrabold text-base text-slate-900">
-                Kunci Contoh Latihan Halaman 27: Jumlah Ismiyyah & Fi'liyyah (طَوَاف، مِنَى، الْمَسْجِد، السَّعْي)
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Klik tombol audio untuk melatih pelafalan kalimat buatan dari empat kosakata Haji dan Umrah tersebut.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-extrabold text-base text-slate-900">
+                  Latihan Halaman 27: Jumlah Ismiyyah &amp; Fi&apos;liyyah (طَوَاف، مِنَى، الْمَسْجِد، السَّعْي)
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Klik tombol audio untuk mendengar contoh kunci, atau aktifkan mode tulis untuk berlatih menyusun kalimatmu sendiri.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWritePractice((prev) => !prev)}
+                className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs cursor-pointer self-start sm:self-auto"
+              >
+                {showWritePractice ? 'Lihat Kunci Contoh' : 'Tulis Kalimatmu Sendiri'}
+              </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -371,27 +392,94 @@ export const QawaidView: React.FC = () => {
                       Kata: {row.word}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
-                    <button onClick={() => speakArabic(row.ismiyyah)} className="p-1 text-sky-700 cursor-pointer" title="Dengar">
-                      <Volume2 className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="text-right">
-                      <span className="text-[10px] font-bold text-amber-700 uppercase">Jumlah Ismiyyah</span>
-                      <p className="font-arabic text-lg font-bold text-slate-900" dir="rtl">{row.ismiyyah}</p>
+                  {showWritePractice ? (
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-amber-800 uppercase block mb-1">
+                          Jumlah Ismiyyah (Diawali Isim):
+                        </label>
+                        <input
+                          type="text"
+                          dir="rtl"
+                          value={p27Inputs[row.word]?.ismiyyah || ''}
+                          onChange={(e) => {
+                            setP27Saved(false);
+                            setP27Inputs((prev) => ({
+                              ...prev,
+                              [row.word]: { ...prev[row.word], ismiyyah: e.target.value, filiyyah: prev[row.word]?.filiyyah || '' },
+                            }));
+                          }}
+                          placeholder={`Contoh: ${row.ismiyyah}`}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-arabic text-base text-slate-900 focus:outline-none focus:border-sky-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-sky-800 uppercase block mb-1">
+                          Jumlah Fi&apos;liyyah (Diawali Fi&apos;il):
+                        </label>
+                        <input
+                          type="text"
+                          dir="rtl"
+                          value={p27Inputs[row.word]?.filiyyah || ''}
+                          onChange={(e) => {
+                            setP27Saved(false);
+                            setP27Inputs((prev) => ({
+                              ...prev,
+                              [row.word]: { ismiyyah: prev[row.word]?.ismiyyah || '', filiyyah: e.target.value },
+                            }));
+                          }}
+                          placeholder={`Contoh: ${row.filiyyah}`}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-arabic text-base text-slate-900 focus:outline-none focus:border-sky-600"
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
-                    <button onClick={() => speakArabic(row.filiyyah)} className="p-1 text-sky-700 cursor-pointer" title="Dengar">
-                      <Volume2 className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="text-right">
-                      <span className="text-[10px] font-bold text-sky-700 uppercase">Jumlah Fi'liyyah</span>
-                      <p className="font-arabic text-lg font-bold text-slate-900" dir="rtl">{row.filiyyah}</p>
-                    </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
+                        <button onClick={() => speakArabic(row.ismiyyah)} className="p-1 text-sky-700 cursor-pointer" title="Dengar">
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="text-right">
+                          <span className="text-[10px] font-bold text-amber-700 uppercase">Jumlah Ismiyyah</span>
+                          <p className="font-arabic text-lg font-bold text-slate-900" dir="rtl">{row.ismiyyah}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
+                        <button onClick={() => speakArabic(row.filiyyah)} className="p-1 text-sky-700 cursor-pointer" title="Dengar">
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="text-right">
+                          <span className="text-[10px] font-bold text-sky-700 uppercase">Jumlah Fi&apos;liyyah</span>
+                          <p className="font-arabic text-lg font-bold text-slate-900" dir="rtl">{row.filiyyah}</p>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
+
+            {showWritePractice && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem('albayan_p27_writing', JSON.stringify(p27Inputs));
+                    setP27Saved(true);
+                    void markSessionActivity('p4', 's2');
+                    void awardXP(15);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs cursor-pointer"
+                >
+                  Simpan Latihan Menulis (+15 XP)
+                </button>
+                {p27Saved && (
+                  <span className="text-xs font-bold text-emerald-700">
+                    Kalimat latihan Halaman 27 berhasil disimpan!
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">

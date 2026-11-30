@@ -178,13 +178,22 @@ export const HiwarView: React.FC = () => {
                     </button>
                   </div>
 
-                  {/* Stylized Vector Scene Emblem */}
-                  <div className="h-28 rounded-2xl bg-gradient-to-br from-[#071a2e] to-[#0c2a4a] flex items-center justify-between px-6 border border-amber-400/20">
-                    <div>
-                      <p className="font-arabic text-2xl font-bold text-amber-300">{card.arabicTitle}</p>
-                      <p className="text-xs font-bold text-white mt-0.5">{card.title}</p>
+                  {/* Extracted Textbook Photo Card (Halaman 12) */}
+                  <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 relative">
+                    <img
+                      src={card.imageUrl}
+                      alt={card.title}
+                      className="w-full h-48 object-cover"
+                    />
+                    <div className="bg-gradient-to-t from-slate-950/90 via-slate-950/55 to-transparent absolute inset-x-0 bottom-0 p-3.5 flex items-end justify-between gap-2">
+                      <div>
+                        <p className="font-arabic text-xl font-bold text-amber-300 leading-tight">{card.arabicTitle}</p>
+                        <p className="text-xs font-bold text-white">{card.title}</p>
+                      </div>
+                      <span className="font-mono text-xs font-bold text-amber-200 bg-slate-950/70 px-2 py-0.5 rounded-lg">
+                        0{i + 1}
+                      </span>
                     </div>
-                    <span className="font-arabic text-4xl font-bold text-sky-400/30">0{i + 1}</span>
                   </div>
 
                   <p className="font-arabic text-xl font-bold text-slate-900 text-right leading-loose" dir="rtl">

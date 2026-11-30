@@ -48,3 +48,139 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(14, 165, 233, 0.45);
 }
+
+/* Al-Bayan Onboarding Walkthrough (intro.js) */
+.introjs-tooltip.albayan-tour-tooltip {
+  max-width: 390px;
+  min-width: 280px;
+  border-radius: 1.25rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 20px 45px -12px rgba(7, 26, 46, 0.35);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  padding: 0;
+  overflow: hidden;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-tooltip-header {
+  padding: 1rem 1.25rem 0.5rem;
+  background: #071a2e;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-tooltip-title {
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fcd34d;
+  line-height: 1.35;
+  padding-right: 1.5rem;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-skipbutton {
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  top: 0.85rem;
+  right: 1rem;
+  width: auto;
+  height: auto;
+  line-height: 1.25;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-skipbutton:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-tooltiptext {
+  padding: 1rem 1.25rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-progress {
+  margin: 0 1.25rem;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-progressbar {
+  border-radius: 9999px;
+  background-color: #f59e0b;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-bullets {
+  padding: 0.5rem 1.25rem 0.25rem;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-bullets ul li a {
+  background: #cbd5e1;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-bullets ul li a.active {
+  background: #0369a1;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-tooltipbuttons {
+  border-top: 1px solid #f1f5f9;
+  padding: 0.75rem 1.25rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-button {
+  text-shadow: none;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.5rem 0.9rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-prevbutton {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-prevbutton:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-nextbutton {
+  background-color: #0369a1;
+  border: 1px solid #0369a1;
+  color: #ffffff;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-nextbutton:hover {
+  background-color: #075985;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-donebutton {
+  background-color: #fbbf24;
+  border: 1px solid #f59e0b;
+  color: #0f172a;
+}
+
+.introjs-tooltip.albayan-tour-tooltip .introjs-donebutton:hover {
+  background-color: #f59e0b;
+}
+
+.introjs-helperLayer.albayan-tour-highlight {
+  border-radius: 1rem;
+  box-shadow: 0 0 0 2px #fbbf24, 0 0 0 5000px rgba(7, 23, 43, 0.65);
+}
+

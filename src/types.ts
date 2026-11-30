@@ -158,6 +158,19 @@ export interface MufrodatItem {
   exampleMeaning?: string;
   mnemonicTip?: string;
   mood?: 'ibadah' | 'lokasi' | 'aktivitas' | 'perasaan';
+  imageUrl?: string;
+  pageRef?: string;
+}
+
+export interface HiwarPictureCard {
+  id: string;
+  title: string;
+  arabicTitle: string;
+  promptArabic: string;
+  promptTrans: string;
+  promptIndo: string;
+  badge: string;
+  imageUrl: string;
 }
 
 export interface QawaidItem {
@@ -225,6 +238,8 @@ export interface QiraahPassageItem {
     transliteration: string;
     indonesian: string;
   }[];
+  translationPromptArabic?: string;
+  translationModelIndo?: string;
   comprehensionQuestions: {
     questionArabic: string;
     questionIndo: string;

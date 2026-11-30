@@ -10,7 +10,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
     pagesRef: 'Halaman 4–7',
     duration: '2 x 45 Menit (90 Menit)',
     objective:
-      'Murid mampu menyimak pelafalan penutur asli, memahami 22 mufrodat inti perjalanan umrah, serta menangkap informasi utama teks "الْعُمْرَةُ مَعَ أُسْرَتِيْ".',
+      'Murid mampu menyimak pelafalan penutur asli, memahami 26 mufrodat bergambar inti perjalanan umrah, serta menangkap informasi utama teks "الْعُمْرَةُ مَعَ أُسْرَتِيْ".',
     apersepsiArabic: 'لَبَّيْكَ اللّٰهُمَّ عُمْرَةً، اِعْتَمَرَ يَعْتَمِرُ إِلَى مَكَّةَ الْمُكَرَّمَةِ',
     apersepsiTrans: "Labbaikallaahumma 'umratan, i'tamara ya'tamiru ilaa Makkatal Mukarramah",
     apersepsiMeaning: 'Aku penuhi panggilan-Mu ya Allah untuk umrah; berumrah menuju Makkah Al-Mukarramah.',
@@ -43,7 +43,7 @@ export const MEETINGS_CURRICULUM: MeetingCurriculum[] = [
         stepId: 's2',
         stepNumber: 2,
         phaseLabel: 'Inti Materi',
-        title: 'Eksplorasi 22 Mufrodat & Audio Penutur',
+        title: 'Eksplorasi 26 Mufrodat Bergambar & Audio Penutur',
         duration: '30 Menit',
         studentInstruction:
           'Buka modul Mufrodat Haji, dengarkan minimal 5 kosakata baru dengan audio intonasi pelan, dan simpan kata sulit ke Kamus Saya.',

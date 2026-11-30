@@ -25,7 +25,7 @@ import {
 export const MufrodatView: React.FC = () => {
   const { savedWords, saveWordToFirestore, removeWordFromFirestore, recordLessonProgress, progressList, awardXP, markSessionActivity } = useAuth();
   const [viewMode, setViewMode] = useState<'flashcard' | 'list'>('flashcard');
-  const [selectedChapter, setSelectedChapter] = useState<string>('Semua Bab');
+  const [selectedChapter, setSelectedChapter] = useState<string>('Semua Maharah');
   const [selectedMood, setSelectedMood] = useState<string>('semua');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -127,10 +127,10 @@ export const MufrodatView: React.FC = () => {
               قَائِمَةُ الْمُفْرَدَاتِ
             </span>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 mt-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1.5">
             <span>Buku Ajar الحَجُّ وَالْعُمْرَةُ (Hlm. 5, 9, 14, 20)</span>
             <span aria-hidden="true">·</span>
-            <span>Metode Mnemonic 3D</span>
+            <span>{MUFRODAT_DATA.length} Kosakata + Gambar Asli</span>
             <span aria-hidden="true">·</span>
             <span className="text-amber-700 font-semibold">Disusun Oleh Diko Saputra</span>
           </div>
@@ -314,9 +314,19 @@ export const MufrodatView: React.FC = () => {
                 </div>
               </div>
 
-              {/* CARD FRONT: Large Arabic Word & Audio */}
+              {/* CARD FRONT: Large Arabic Word, Textbook Illustration & Audio */}
               {!isFlipped ? (
-                <div className="text-center py-6 space-y-4">
+                <div className="text-center py-4 space-y-4">
+                  {activeCard.imageUrl && (
+                    <div className="mx-auto w-36 h-28 sm:w-44 sm:h-32 rounded-2xl bg-[#FAF4E8] border-2 border-amber-400/50 p-1.5 shadow-lg overflow-hidden flex items-center justify-center">
+                      <img
+                        src={activeCard.imageUrl}
+                        alt={activeCard.meaning}
+                        className="w-full h-full object-contain rounded-xl"
+                      />
+                    </div>
+                  )}
+
                   <h2 className="font-arabic text-5xl sm:text-6xl font-bold text-amber-300 leading-tight drop-shadow-md">
                     {activeCard.arabic}
                   </h2>
@@ -324,7 +334,7 @@ export const MufrodatView: React.FC = () => {
                     "{activeCard.transliteration}"
                   </p>
 
-                  <div className="pt-2">
+                  <div className="pt-1">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -338,13 +348,26 @@ export const MufrodatView: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                /* CARD BACK: Meaning, Mnemonic Hook, Example */
+                /* CARD BACK: Meaning, Image Thumb, Mnemonic Hook, Example */
                 <div className="text-center py-4 space-y-4">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Arti Kosakata:</span>
-                    <h3 className="text-2xl font-extrabold text-slate-900 mt-1">
-                      {activeCard.meaning}
-                    </h3>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    {activeCard.imageUrl && (
+                      <div className="w-24 h-20 rounded-2xl bg-[#FAF4E8] border border-amber-300 p-1 overflow-hidden shrink-0">
+                        <img
+                          src={activeCard.imageUrl}
+                          alt={activeCard.meaning}
+                          className="w-full h-full object-contain rounded-xl"
+                        />
+                      </div>
+                    )}
+                    <div className={activeCard.imageUrl ? 'text-center sm:text-left' : 'text-center'}>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                        Arti Kosakata {activeCard.pageRef ? `(${activeCard.pageRef})` : ''}:
+                      </span>
+                      <h3 className="text-2xl font-extrabold text-slate-900 mt-0.5">
+                        {activeCard.meaning}
+                      </h3>
+                    </div>
                   </div>
 
                   {/* Student Mnemonic Memory Hook */}
@@ -386,9 +409,9 @@ export const MufrodatView: React.FC = () => {
               )}
 
               {/* Card Footer: Chapter Title & Flip Indicator */}
-              <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
+              <div className={`pt-2 border-t flex items-center justify-between text-[11px] ${isFlipped ? 'border-slate-200' : 'border-white/10'}`}>
                 <span className={isFlipped ? 'text-slate-500 font-medium' : 'text-sky-300/80 font-medium'}>
-                  {activeCard.chapter}
+                  {activeCard.chapter}{activeCard.pageRef ? ` · ${activeCard.pageRef}` : ''}
                 </span>
                 <span className={isFlipped ? 'text-amber-700 font-bold' : 'text-amber-300 font-bold'}>
                   {isFlipped ? 'Tampak Belakang' : 'Tampak Depan'}
@@ -474,9 +497,16 @@ export const MufrodatView: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between text-xs mb-3">
-                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200/60">
-                      {item.wordType}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200/60">
+                        {item.wordType}
+                      </span>
+                      {item.pageRef && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">
+                          {item.pageRef}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => toggleBookmark(item)}
@@ -499,6 +529,16 @@ export const MufrodatView: React.FC = () => {
                     </div>
                   </div>
 
+                  {item.imageUrl && (
+                    <div className="w-full h-36 rounded-2xl bg-[#FAF4E8] border border-amber-200/70 p-2 mb-3 overflow-hidden flex items-center justify-center">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.meaning}
+                        className="w-full h-full object-contain rounded-xl"
+                      />
+                    </div>
+                  )}
+
                   <div className="text-right my-2">
                     <h3 className="font-arabic text-2xl font-bold text-slate-900 group-hover:text-sky-900 transition-colors leading-relaxed">
                       {item.arabic}
@@ -514,7 +554,7 @@ export const MufrodatView: React.FC = () => {
 
                   {item.mnemonicTip && (
                     <p className="text-[11px] text-amber-800 bg-amber-50/80 p-2 rounded-xl mt-2 border border-amber-200/60 leading-relaxed">
-                      💡 <strong>Mnemonic:</strong> {item.mnemonicTip}
+                      <strong>Mnemonic:</strong> {item.mnemonicTip}
                     </p>
                   )}
                 </div>

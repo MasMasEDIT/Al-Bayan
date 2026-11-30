@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
-import { VIDEO_LESSONS_DATA } from '../data/learningData';
+import { VIDEO_LESSONS_DATA, BOOK_METADATA } from '../data/learningData';
 import { VideoLessonItem, PertemuanId } from '../types';
 import { speakArabic, stopArabicAudio } from '../lib/audio';
 import {
@@ -20,6 +20,9 @@ import {
   Film,
   SkipForward,
   SkipBack,
+  QrCode,
+  Headphones,
+  Check,
 } from 'lucide-react';
 
 // Custom Animated SVG Stage for each Buku Ajar episode
@@ -193,6 +196,45 @@ export const VideoLearningView: React.FC = () => {
   const [quizPassed, setQuizPassed] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'transcript' | 'keypoints' | 'quiz'>('transcript');
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Page 6 Listening Note State & Page 7 Cloze Istima' Exercise
+  const [p6Note, setP6Note] = useState<string>(() => localStorage.getItem('albayan_p6_listening_note') || '');
+  const [p6SavedBanner, setP6SavedBanner] = useState<boolean>(false);
+  const [p7Selected, setP7Selected] = useState<Record<number, number>>({});
+  const [p7Checked, setP7Checked] = useState<boolean>(false);
+
+  const page7ClozeItems = [
+    {
+      fullArabic: 'فِيْ يَوْمِ الْخَمِيْسِ الْمَاضِيْ سَافَرْتُ مَعَ أُسْرَتِيْ إِلَى مَكَّةَ الْمُكَرَّمَةِ',
+      maskedArabic: 'فِيْ يَوْمِ ________ الْمَاضِيْ سَافَرْتُ مَعَ أُسْرَتِيْ إِلَى مَكَّةَ الْمُكَرَّمَةِ',
+      options: ['الْخَمِيْسِ', 'الْجُمُعَةِ', 'الْأَحَدِ'],
+      correctIdx: 0,
+      meaning: 'Pada hari Kamis lalu saya bepergian bersama keluargaku ke Makkah Al-Mukarramah.',
+    },
+    {
+      fullArabic: 'رَكِبْنَا الطَّائِرَةَ مِنْ مَطَارِ جُوَانْدَا إِلَى مَطَارِ جُدَّةَ لِمُدَّةِ إِحْدَى عَشْرَةَ سَاعَةً تَقْرِيْبًا',
+      maskedArabic: 'رَكِبْنَا الطَّائِرَةَ مِنْ مَطَارِ جُوَانْدَا إِلَى مَطَارِ جُدَّةَ لِمُدَّةِ ________ سَاعَةً تَقْرِيْبًا',
+      options: ['سَبْعَ', 'إِحْدَى عَشْرَةَ', 'خَمْسَ'],
+      correctIdx: 1,
+      meaning: 'Kami naik pesawat dari Bandara Juanda ke Bandara Jeddah selama kurang lebih 11 jam.',
+    },
+    {
+      fullArabic: 'وَكَذٰلِكَ زُرْنَا حَدِيْقَةَ التَّمْرِ بَعْدَ صَلَاةِ الْعَصْرِ فِيْ مَسْجِدِ قُبَاءٍ',
+      maskedArabic: 'وَكَذٰلِكَ زُرْنَا ________ بَعْدَ صَلَاةِ الْعَصْرِ فِيْ مَسْجِدِ قُبَاءٍ',
+      options: ['حَدِيْقَةَ الْبُرْتُقَالِ', 'حَدِيْقَةَ التَّمْرِ', 'مَطَارَ جُدَّةَ'],
+      correctIdx: 1,
+      meaning: 'Serta kami mengunjungi kebun kurma setelah shalat Ashar di Masjid Quba.',
+    },
+  ];
+
+  const handleSaveP6Note = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!p6Note.trim()) return;
+    localStorage.setItem('albayan_p6_listening_note', p6Note.trim());
+    setP6SavedBanner(true);
+    void markSessionActivity('p1', 's3');
+    await awardXP(15);
+  };
 
   const handlePronounce = (text: string) => {
     speakArabic(text, { speed: 'slow' });
@@ -702,6 +744,179 @@ export const VideoLearningView: React.FC = () => {
               Buku Ajar Madrasah Aliyah Semester Gasal / XII
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* ========================================================= */}
+      {/* MATERI ISTIMA' HALAMAN 6 & 7 (VIDEO QR + LATIHAN RUMPANG) */}
+      {/* ========================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Page 6 Video Arabiyyah Baina Yadaik + QR + Catatan Menyimak */}
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-full">
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Tugas Istima&apos; Buku Ajar · Halaman 6</span>
+            </span>
+            <span className="text-xs font-semibold text-slate-500">{BOOK_METADATA.page6Video.duration}</span>
+          </div>
+
+          <p className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 text-right leading-relaxed" dir="rtl">
+            {BOOK_METADATA.page6Video.instructionArabic}
+          </p>
+          <p className="text-xs text-slate-600">{BOOK_METADATA.page6Video.instructionIndo}</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div className="sm:col-span-8 rounded-xl overflow-hidden border border-slate-300 bg-white">
+              <img
+                src={BOOK_METADATA.page6Video.thumbUrl}
+                alt={BOOK_METADATA.page6Video.title}
+                className="w-full h-44 object-cover"
+              />
+            </div>
+            <div className="sm:col-span-4 flex flex-col items-center justify-center text-center gap-2">
+              <div className="w-32 h-32 rounded-xl overflow-hidden border border-amber-300 bg-white p-1 shadow-xs">
+                <img
+                  src={BOOK_METADATA.page6Video.qrUrl}
+                  alt="QR Code Video Halaman 6"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="text-[11px] font-bold text-slate-700">Pindai QR Video Hlm. 6</span>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveP6Note} className="space-y-2.5">
+            <label className="block text-xs font-bold text-slate-800">
+              Tuliskan Hasil / Kosakata yang Kamu Simak (Halaman 6):
+            </label>
+            <textarea
+              rows={3}
+              value={p6Note}
+              onChange={(e) => {
+                setP6Note(e.target.value);
+                setP6SavedBanner(false);
+              }}
+              placeholder="Contoh: Saya menyimak kosakata يعتمر، يطوف حول الكعبة، tujuh putaran thawaf, dan percakapan Salim & Jamil..."
+              className="w-full rounded-2xl border border-slate-300 p-3 text-xs text-slate-900 focus:outline-none focus:border-sky-600"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="submit"
+                disabled={!p6Note.trim()}
+                className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Simpan Catatan Simak (+15 XP)</span>
+              </button>
+              {p6SavedBanner && (
+                <span className="text-xs font-bold text-emerald-700">
+                  Catatan tersimpan &amp; progres P1 tercatat!
+                </span>
+              )}
+            </div>
+          </form>
+        </div>
+
+        {/* Page 7 Teacher-Read Cloze Listening */}
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-amber-100 px-3 py-1 rounded-full">
+              <Headphones className="w-3.5 h-3.5" />
+              <span>Istima&apos; Bacaan Ustadz · Halaman 7</span>
+            </span>
+          </div>
+
+          <div>
+            <p className="font-arabic text-lg font-bold text-sky-900 text-right" dir="rtl">
+              اِسْتَمِعْ قِرَاءَةَ الْأُسْتَاذِ ثُمَّ أَكْمِلِ الْجُمَلَ!
+            </p>
+            <p className="text-xs text-slate-600 mt-1">
+              Putar audio kalimat teks <strong>العمرة مع أسرتي</strong>, lalu pilih kata rumpang yang tepat sesuai bacaan!
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {page7ClozeItems.map((item, idx) => {
+              const chosen = p7Selected[idx];
+              const isRight = chosen === item.correctIdx;
+              return (
+                <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-500">Audio {idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        speakArabic(item.fullArabic, { speed: 'slow' });
+                        void markSessionActivity('p1', 's2');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Dengar Kalimat</span>
+                    </button>
+                  </div>
+                  <p className="font-arabic text-lg font-bold text-slate-900 text-right leading-loose" dir="rtl">
+                    {item.maskedArabic}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 justify-end" dir="rtl">
+                    {item.options.map((opt, optIdx) => {
+                      let btnCls = 'bg-white border-slate-300 text-slate-800 hover:border-sky-400';
+                      if (p7Checked) {
+                        if (optIdx === item.correctIdx) btnCls = 'bg-emerald-100 border-emerald-500 text-emerald-950 font-bold';
+                        else if (chosen === optIdx) btnCls = 'bg-rose-100 border-rose-400 text-rose-900';
+                      } else if (chosen === optIdx) {
+                        btnCls = 'bg-sky-700 border-sky-700 text-white font-bold';
+                      }
+                      return (
+                        <button
+                          key={optIdx}
+                          type="button"
+                          disabled={p7Checked}
+                          onClick={() => setP7Selected((prev) => ({ ...prev, [idx]: optIdx }))}
+                          className={`px-3 py-1 rounded-xl border font-arabic text-base cursor-pointer transition-colors ${btnCls}`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {p7Checked && (
+                    <p className={`text-[11px] font-semibold ${isRight ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {isRight ? 'Benar! ' : 'Perhatikan audio: '}
+                      {item.meaning}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {!p7Checked ? (
+            <button
+              type="button"
+              disabled={Object.keys(p7Selected).length < page7ClozeItems.length}
+              onClick={() => {
+                setP7Checked(true);
+                void markSessionActivity('p1', 's2');
+                void awardXP(15);
+              }}
+              className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-xs cursor-pointer"
+            >
+              Periksa Jawaban Istima&apos; (+15 XP)
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setP7Selected({});
+                setP7Checked(false);
+              }}
+              className="w-full py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              Ulangi Latihan Hlm. 7
+            </button>
+          )}
         </div>
       </div>
     </div>

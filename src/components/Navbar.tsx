@@ -14,14 +14,16 @@ import {
   Calendar,
   KeyRound,
   BookOpen,
+  Compass,
 } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  onStartTour: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onStartTour }) => {
   const { currentUser, userProfile, activeClassCode, logout, isStudentPreview, setStudentPreview } = useAuth();
   const isActualGuru = userProfile?.role === 'guru';
   const isGuru = isActualGuru && !isStudentPreview;
@@ -73,7 +75,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
           </button>
 
           {/* Zone 2: Role-Specific Primary Navigation */}
-          <nav className="hidden md:flex items-center gap-1.5" aria-label="Navigasi utama">
+          <nav
+            data-tour="navbar-links"
+            className="hidden md:flex items-center gap-1.5"
+            aria-label="Navigasi utama"
+          >
             {topLinks.map((link) => {
               const Icon = link.icon;
               const isActive = activeTab === link.id;
@@ -156,7 +162,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                   )}
                 </button>
               ) : (
-                <div className="hidden lg:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-sky-800/50 text-xs tabular-nums whitespace-nowrap">
+                <div
+                  data-tour="navbar-student-stats"
+                  className="hidden lg:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-sky-800/50 text-xs tabular-nums whitespace-nowrap"
+                >
                   <span className="flex items-center gap-1 text-amber-300 font-semibold" title="Hari beruntun belajar">
                     <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                     <span>{userProfile.streak || 1} Hari</span>
@@ -169,6 +178,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                 </div>
               )
             )}
+
+            {/* Replayable Guided Tour Button */}
+            <button
+              type="button"
+              data-tour="navbar-tour-btn"
+              onClick={onStartTour}
+              title="Mulai tur panduan penggunaan aplikasi"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-sky-400/30 bg-white/5 hover:bg-white/15 text-sky-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Compass className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden sm:inline">Panduan</span>
+            </button>
 
             {/* User Avatar */}
             {currentUser?.photoURL ? (

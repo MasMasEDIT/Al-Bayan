@@ -474,6 +474,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 
             <button
               type="button"
+              data-tour="teacher-preview-student"
               onClick={() => setStudentPreview(true)}
               className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
               title="Pratinjau tampilan belajar siswa tanpa mengubah akun guru"
@@ -486,7 +487,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       </div>
 
       {/* ==================== 1. KELOLA KELAS & KODE GABUNG ==================== */}
-      <section className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
+      <section
+        data-tour="teacher-classroom-manager"
+        className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
@@ -673,7 +677,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       </section>
 
       {/* ==================== 2. PANDUAN MENGAJAR 4 PERTEMUAN & PRESENTASI ==================== */}
-      <section className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
+      <section
+        data-tour="teacher-projector-guide"
+        className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
@@ -766,7 +773,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       </section>
 
       {/* ==================== 3. REKAP KEHADIRAN & NILAI MURID (P1–P4) ==================== */}
-      <section className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5">
+      <section
+        data-tour="teacher-student-recap"
+        className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">

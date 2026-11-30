@@ -35,7 +35,7 @@ export const QiraahView: React.FC = () => {
   const [selectedPassageId, setSelectedPassageId] = useState<string>(QIRAAT_PASSAGES[0].id);
   const [showLatin, setShowLatin] = useState<boolean>(true);
   const [showIndo, setShowIndo] = useState<boolean>(true);
-  const [activeExerciseTab, setActiveExerciseTab] = useState<'teks' | 'pemahaman' | 'benarsalah'>('teks');
+  const [activeExerciseTab, setActiveExerciseTab] = useState<'teks' | 'pemahaman' | 'benarsalah' | 'terjemah'>('teks');
 
   // Comprehension Quiz state per passage
   const [compAnswers, setCompAnswers] = useState<{ [qIdx: number]: number }>({});
@@ -44,6 +44,10 @@ export const QiraahView: React.FC = () => {
   // True/False Quiz state (PDF Hal 17)
   const [tfAnswers, setTfAnswers] = useState<{ [idx: number]: boolean }>({});
   const [tfSubmitted, setTfSubmitted] = useState<boolean>(false);
+
+  // Page 18 Translation exercise state
+  const [userTranslation, setUserTranslation] = useState<string>('');
+  const [translationRevealed, setTranslationRevealed] = useState<boolean>(false);
 
   const currentPassage = QIRAAT_PASSAGES.find((p) => p.id === selectedPassageId) || QIRAAT_PASSAGES[0];
   const currentStep = MANASIK_STEPS[selectedStepIdx] || MANASIK_STEPS[0];
@@ -76,6 +80,8 @@ export const QiraahView: React.FC = () => {
     setCompSubmitted(false);
     setTfAnswers({});
     setTfSubmitted(false);
+    setUserTranslation('');
+    setTranslationRevealed(false);
   };
 
   const isSavedSentence = (arabic: string) => savedWords.some((w) => w.arabic === arabic);
@@ -407,6 +413,18 @@ export const QiraahView: React.FC = () => {
                   Benar / Salah · صَحِيْحٌ / خَطَأٌ (Hlm. 17)
                 </button>
               )}
+              {currentPassage.translationModelIndo && (
+                <button
+                  onClick={() => setActiveExerciseTab('terjemah')}
+                  className={`px-4 py-2.5 rounded-t-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    activeExerciseTab === 'terjemah'
+                      ? 'bg-white text-sky-800 border-t-2 border-sky-600'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Latihan Terjemah · التَّرْجَمَةُ (Hlm. 18)
+                </button>
+              )}
             </div>
 
             <div className="p-6">
@@ -660,8 +678,89 @@ export const QiraahView: React.FC = () => {
                       disabled={Object.keys(tfAnswers).length < currentPassage.trueFalseQuestions.length}
                       className="w-full py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-xs shadow-md cursor-pointer"
                     >
-                      Periksa & Tampilkan Koreksi (صَحِيْحٌ / خَطَأٌ) (+20 XP)
+                      Periksa &amp; Tampilkan Koreksi (صَحِيْحٌ / خَطَأٌ) (+20 XP)
                     </button>
+                  )}
+                </div>
+              )}
+
+              {/* TAB D: LATIHAN TERJEMAH HALAMAN 18 */}
+              {activeExerciseTab === 'terjemah' && currentPassage.translationModelIndo && (
+                <div className="space-y-5">
+                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                    <p className="font-arabic text-xl font-bold text-amber-950 text-right" dir="rtl">
+                      {currentPassage.translationPromptArabic || 'تَرْجِمْ هٰذِهِ الْفِقْرَةَ إِلَى اللُّغَةِ الْإِنْدُوْنِيْسِيَّةِ!'}
+                    </p>
+                    <p className="text-xs text-amber-900 font-semibold">
+                      Tugas Halaman 18: Terjemahkan paragraf manasik Haji Zahrah di bawah ini ke dalam Bahasa Indonesia, lalu bandingkan dengan kunci terjemahan buku ajar.
+                    </p>
+                  </div>
+
+                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-sky-800 uppercase">Naskah Arab Asli</span>
+                      <button
+                        type="button"
+                        onClick={handlePlayAllSentences}
+                        className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Dengar Teks</span>
+                      </button>
+                    </div>
+                    <p className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 text-right leading-loose" dir="rtl">
+                      {currentPassage.sentences.map((s) => s.arabic).join(' ')}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-800">
+                      Tulis Terjemahanmu di Sini:
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={userTranslation}
+                      onChange={(e) => setUserTranslation(e.target.value)}
+                      placeholder="Contoh: Zahrah memakai baju ihram di Miqat dan berniat haji di sana..."
+                      className="w-full rounded-2xl border border-slate-300 p-3.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-sky-600"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!userTranslation.trim() || translationRevealed}
+                      onClick={() => {
+                        setTranslationRevealed(true);
+                        void markSessionActivity('p3', 's2');
+                        void awardXP(15);
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold text-xs cursor-pointer"
+                    >
+                      Bandingkan dengan Kunci Terjemahan (+15 XP)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTranslationRevealed(true);
+                        void markSessionActivity('p3', 's2');
+                      }}
+                      className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs cursor-pointer"
+                    >
+                      Lihat Kunci Terjemahan
+                    </button>
+                  </div>
+
+                  {translationRevealed && (
+                    <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-900">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                        <span>Terjemahan Rujukan Buku Ajar (Halaman 18):</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-emerald-950 leading-relaxed font-medium">
+                        {currentPassage.translationModelIndo}
+                      </p>
+                    </div>
                   )}
                 </div>
               )}
