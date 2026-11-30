@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { MEETINGS_CURRICULUM } from '../data/meetingsData';
+import { MEETING_ACHIEVEMENT_BADGES } from './AchievementsPanel';
 import { useAuth } from '../context/AuthContext';
 import { speakArabic } from '../lib/audio';
 import { MeetingStepId, PertemuanId } from '../types';
@@ -629,6 +630,34 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({
                       Benar {correctCount} dari {questions.length} soal
                     </p>
                   </div>
+
+                  {Math.round((correctCount / questions.length) * 100) > 80 && (() => {
+                    const earnedBadge = MEETING_ACHIEVEMENT_BADGES.find(
+                      (b) => b.meetingId === activeMeeting.id
+                    );
+                    if (!earnedBadge) return null;
+                    return (
+                      <div className="max-w-md mx-auto p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-amber-100/70 border border-amber-400 text-left flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+                          <Award className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                            Lencana Pencapaian Diraih!
+                          </p>
+                          <p className="font-display font-bold text-sm text-slate-950">
+                            {earnedBadge.title}{' '}
+                            <span className="font-arabic text-amber-800 ml-1">
+                              ({earnedBadge.arabicTitle})
+                            </span>
+                          </p>
+                          <p className="text-xs text-amber-900/90">
+                            Tersimpan otomatis di koleksi lencana profil Anda.
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex flex-wrap justify-center gap-3">
                     <button

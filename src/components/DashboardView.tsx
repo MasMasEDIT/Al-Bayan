@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { speakArabic } from '../lib/audio';
 import { MEETINGS_CURRICULUM } from '../data/meetingsData';
 import { PertemuanId } from '../types';
+import { LearningJourney } from './LearningJourney';
+import { AchievementsPanel, isMeetingBadgeUnlocked } from './AchievementsPanel';
 import {
   BookOpen,
   Compass,
@@ -386,21 +388,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 text-center tabular-nums">
+            <div className="grid grid-cols-3 gap-2 pt-1 text-center tabular-nums">
               <div>
-                <div className="flex items-center justify-center gap-1 text-amber-400 font-bold text-base">
+                <div className="flex items-center justify-center gap-1 text-amber-400 font-bold text-sm sm:text-base">
                   <Flame className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  <span>{userProfile?.streak || 1} Hari</span>
+                  <span>{userProfile?.streak || 1} Hr</span>
                 </div>
-                <p className="text-xs text-slate-300">Streak Belajar</p>
+                <p className="text-[11px] text-slate-300">Streak</p>
               </div>
 
               <div>
-                <div className="flex items-center justify-center gap-1 text-sky-300 font-bold text-base">
+                <div className="flex items-center justify-center gap-1 text-sky-300 font-bold text-sm sm:text-base">
                   <Trophy className="w-4 h-4 text-sky-400" />
                   <span>{progressList.filter((p) => p.completed).length} Bab</span>
                 </div>
-                <p className="text-xs text-slate-300">Materi Tuntas</p>
+                <p className="text-[11px] text-slate-300">Tuntas</p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-center gap-1 text-emerald-300 font-bold text-sm sm:text-base">
+                  <Award className="w-4 h-4 text-amber-300" />
+                  <span>
+                    {(['p1', 'p2', 'p3', 'p4'] as PertemuanId[]).filter((id) =>
+                      isMeetingBadgeUnlocked(sessionProgressMap[id])
+                    ).length}
+                    /4
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">Lencana</p>
               </div>
             </div>
           </div>
@@ -512,6 +527,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {joinFeedback?.text || classroomNotice}
           </div>
         )}
+
+        <LearningJourney
+          sessionProgressMap={sessionProgressMap}
+          onOpenMeeting={onOpenMeeting}
+        />
+
+        <AchievementsPanel
+          sessionProgressMap={sessionProgressMap}
+          studentName={userProfile?.displayName}
+          onOpenMeeting={onOpenMeeting}
+        />
 
         {/* 4-Meeting Pathway Cards (All Open) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
