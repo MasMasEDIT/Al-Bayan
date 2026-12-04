@@ -369,7 +369,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span aria-hidden="true">·</span>
               <span>{isGuru ? 'Portal Pendidik MA XII' : 'Buku Ajar الحَجُّ وَالْعُمْرَةُ · Semester Gasal'}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-sky-300">Karya Diko Saputra</span>
+              <span className="text-sky-300">Karya Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil</span>
             </div>
 
             <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
@@ -1204,7 +1204,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Copyright Attribution */}
       <div className="text-center text-xs text-slate-400 pt-2">
-        Al-Bayan • Buku Ajar الحج والعمرة Madrasah Aliyah Semester Gasal • Hak Cipta © 2026 DikoSaputra
+        Al-Bayan • Buku Ajar الحج والعمرة Madrasah Aliyah Semester Gasal • Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
       </div>
     </div>
   );

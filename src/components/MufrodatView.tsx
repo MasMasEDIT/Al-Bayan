@@ -132,7 +132,7 @@ export const MufrodatView: React.FC = () => {
             <span aria-hidden="true">·</span>
             <span>{MUFRODAT_DATA.length} Kosakata + Gambar Asli</span>
             <span aria-hidden="true">·</span>
-            <span className="text-amber-700 font-semibold">Disusun Oleh Diko Saputra</span>
+            <span className="text-amber-700 font-semibold">Disusun Oleh Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil</span>
           </div>
         </div>
 
@@ -631,7 +631,7 @@ export const MufrodatView: React.FC = () => {
 
       {/* Copyright Note */}
       <div className="text-center text-xs text-slate-400 pt-2">
-        Al-Bayan • Mufrodat Mnemonic Interaktif • Hak Cipta © 2026 DikoSaputra
+        Al-Bayan • Mufrodat Mnemonic Interaktif • Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
       </div>
     </div>
   );

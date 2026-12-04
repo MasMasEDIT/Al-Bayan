@@ -770,7 +770,7 @@ export const QiraahView: React.FC = () => {
       )}
 
       <div className="text-center text-xs text-slate-400 pt-2">
-        Al-Bayan • Buku Ajar الحَجُّ وَالْعُمْرَةُ (Semester Gasal / XII MA) • Karya Diko Saputra
+        Al-Bayan • Buku Ajar الحَجُّ وَالْعُمْرَةُ (Semester Gasal / XII MA) • Karya Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
       </div>
     </div>
   );

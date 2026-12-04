@@ -334,7 +334,7 @@ export const VideoLearningView: React.FC = () => {
           </div>
 
           <div className="px-3.5 py-2 rounded-2xl bg-amber-950/70 border border-amber-500/40 text-xs text-amber-300 font-semibold shadow-xs">
-            Karya: <span className="font-extrabold text-white">DikoSaputra</span>
+            Pengembang: <span className="font-extrabold text-white">Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil</span>
           </div>
         </div>
       </div>
@@ -738,7 +738,7 @@ export const VideoLearningView: React.FC = () => {
           <div className="p-4 rounded-2xl bg-gradient-to-br from-[#071a2e] to-[#061526] border border-amber-500/30 text-white text-center">
             <span className="font-arabic text-amber-300 text-lg font-bold">الْحَجُّ وَالْعُمْرَةُ</span>
             <p className="text-xs font-bold text-white mt-1">
-              Karya: Diko Saputra
+              Karya: Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil
             </p>
             <p className="text-[10px] text-sky-300/80 mt-0.5">
               Buku Ajar Madrasah Aliyah Semester Gasal / XII

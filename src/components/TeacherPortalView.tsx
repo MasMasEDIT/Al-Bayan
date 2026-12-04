@@ -400,7 +400,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       doc.setFontSize(8);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `Al-Bayan • Buku Ajar Al-Hajju wal 'Umrah • Hak Cipta © 2026 DikoSaputra`,
+        `Al-Bayan • Buku Ajar Al-Hajju wal 'Umrah • Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, & Muhammad Khalil`,
         14,
         pageHeight - 10
       );
@@ -455,7 +455,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
               <span>Portal Pendidik • Buku Ajar الحَجُّ وَالْعُمْرَةُ (4 Pertemuan)</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Ruang Guru &amp; Asatidz: {userProfile?.displayName || 'Diko Saputra, M.Pd.'}
+              Ruang Guru &amp; Asatidz: {userProfile?.displayName || 'Guru Pengampu'}
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
               Kelola Kode Kelas untuk memantau kehadiran dan nilai murid Pertemuan 1–4, tampilkan slide proyektor Mode Presentasi, dan racik bank soal otomatis.

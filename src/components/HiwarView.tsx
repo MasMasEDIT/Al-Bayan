@@ -461,7 +461,7 @@ export const HiwarView: React.FC = () => {
       )}
 
       <div className="text-center text-xs text-slate-400 pt-2">
-        Al-Bayan • Hiwar & Monolog Gambar الحَجُّ وَالْعُمْرَةُ • Hak Cipta © 2026 DikoSaputra
+        Al-Bayan • Hiwar & Monolog Gambar الحَجُّ وَالْعُمْرَةُ • Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
       </div>
     </div>
   );

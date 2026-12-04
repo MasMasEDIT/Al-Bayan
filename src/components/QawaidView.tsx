@@ -171,7 +171,7 @@ export const QawaidView: React.FC = () => {
             <span aria-hidden="true">·</span>
             <span>Lab Pembangun Kalimat & Dhamir Rabith</span>
             <span aria-hidden="true">·</span>
-            <span className="text-amber-700 font-semibold">Diko Saputra</span>
+            <span className="text-amber-700 font-semibold">Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil</span>
           </div>
         </div>
 
@@ -686,7 +686,7 @@ export const QawaidView: React.FC = () => {
       )}
 
       <div className="text-center text-xs text-slate-400 pt-2">
-        Al-Bayan • Lab Qawa'id Anwa'ul Khabar • Hak Cipta © 2026 DikoSaputra
+        Al-Bayan • Lab Qawa'id Anwa'ul Khabar • Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
       </div>
     </div>
   );

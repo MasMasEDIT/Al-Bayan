@@ -291,7 +291,7 @@ const MainAppContent: React.FC = () => {
         />
       )}
 
-      {/* Islamic Royal Footer with Copyright DikoSaputra */}
+      {/* Islamic Royal Footer with Copyright Tim Pengembang */}
       <footer className="border-t border-amber-500/20 bg-gradient-to-b from-[#071a2e] to-[#04101d] text-white py-8 px-4 sm:px-6 print:hidden">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
@@ -307,7 +307,7 @@ const MainAppContent: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-sky-300/80 mt-0.5">
-                Buku Ajar Bahasa Arab Madrasah Aliyah Semester Gasal • Disusun oleh Diko Saputra
+                Buku Ajar Bahasa Arab Madrasah Aliyah Semester Gasal • Disusun oleh Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
               </p>
             </div>
           </div>
@@ -315,10 +315,10 @@ const MainAppContent: React.FC = () => {
           <div className="text-center md:text-right space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Hak Cipta © 2026 DikoSaputra</span>
+              <span>Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil</span>
             </div>
             <p className="text-[11px] text-slate-400">
-              Diciptakan dan Dikembangkan oleh <span className="font-bold text-amber-200">DikoSaputra</span> • Hak Cipta Dilindungi Undang-Undang
+              Diciptakan dan Dikembangkan oleh <span className="font-bold text-amber-200">Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil</span> • Hak Cipta Dilindungi Undang-Undang
             </p>
             <div className="flex items-center justify-center md:justify-end gap-3 text-[10px] text-sky-300/80 pt-1">
               <span className="flex items-center gap-1">

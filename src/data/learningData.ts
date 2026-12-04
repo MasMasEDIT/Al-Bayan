@@ -13,7 +13,7 @@ export const BOOK_METADATA = {
   title: 'Buku Ajar الحَجُّ وَالْعُمْرَةُ',
   arabicTitle: 'الْحَجُّ وَالْعُمْرَةُ',
   subtitle: 'Untuk Siswa Madrasah Aliyah Semester Gasal (Kelas XII)',
-  author: 'Diko Saputra',
+  author: 'Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil',
   offering: 'Offering B',
   lecturer: 'Prof. Dr. Moh. Ainin, M.Pd.',
   course: 'Manahij Wal Kutub Madrasiyah',
@@ -506,7 +506,7 @@ export const QAWAID_DATA: QawaidItem[] = [
     summary:
       'Khabar dalam Jumlah Ismiyyah terbagi menjadi 3 jenis utama: Khabar Mufrad, Khabar Jumlah (Ismiyyah atau Fi\'liyyah), dan Khabar Syibhul Jumlah (Jar Majrur atau Dzaraf).',
     content:
-      'Dalam Buku Ajar الحج والعمرة karya Diko Saputra (hlm. 23–24), setiap Jumlah Ismiyyah tersusun dari Mubtada\' (pokok kalimat) dan Khabar (predikat/informasi). Memahami 3 jenis Khabar membantu siswa menulis paragraf naratif Haji & Umrah yang tepat secara gramatikal.',
+      'Dalam Buku Ajar الحج والعمرة karya Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil (hlm. 23–24), setiap Jumlah Ismiyyah tersusun dari Mubtada\' (pokok kalimat) dan Khabar (predikat/informasi). Memahami 3 jenis Khabar membantu siswa menulis paragraf naratif Haji & Umrah yang tepat secara gramatikal.',
     rules: [
       {
         ruleTitle: '1. Khabar Mufrad (خَبَرٌ مُفْرَدٌ)',
@@ -1718,7 +1718,7 @@ export const TEACHER_SILABUS_DATA: TeacherSilabusItem[] = [
     tema: "Kalam: Hiwar Salim & Jamil serta Monolog Gambar",
     temaArab: 'مَهَارَةُ الْكَلَامِ',
     tarkib: 'Kosakata Manasik (حَجَّ - يَحُجُّ، طَافَ - يَطُوْفُ، جَمْرَةٌ - جَمَرَاتٌ، سَعْيٌ)',
-    alokasiWaktu: '2 Pertemuan (4 JP) • Buku Ajar Diko Saputra',
+    alokasiWaktu: '2 Pertemuan (4 JP) • Buku Ajar Diko Saputra, Akmalu Syauqi, & Muhammad Khalil',
     kompetensiDasar: [
       'Menghargai perilaku jujur, disiplin, tanggung jawab, peduli, dan santun selama pembelajaran.',
       'Memahami sistem bunyi, makna kata, struktur kalimat, dan fungsi tuturan dalam konteks berkomunikasi lisan tentang Al Hajj wa Al Umratu.',
@@ -1739,7 +1739,7 @@ export const TEACHER_SILABUS_DATA: TeacherSilabusItem[] = [
     tema: "Qira'ah: Teks Al-'Umrah ma'a Usratii, Sa'id & Haji Zahrah",
     temaArab: 'مَهَارَةُ الْقِرَاءَةِ',
     tarkib: 'Pemahaman Fakta Teks, Benar/Salah (صحيح/خطأ), & Terjemah Manasik Haji',
-    alokasiWaktu: '3 Pertemuan (6 JP) • Buku Ajar Diko Saputra',
+    alokasiWaktu: '3 Pertemuan (6 JP) • Buku Ajar Diko Saputra, Akmalu Syauqi, & Muhammad Khalil',
     kompetensiDasar: [
       'Menghargai perilaku jujur, disiplin, tanggung jawab, peduli, dan santun selama proses pembelajaran.',
       'Memahami fungsi sosial, struktur teks, dan unsur kebahasaan (bunyi, kata, dan makna) yang ada dalam teks Al Hajj wa Al Umratu.',
@@ -1760,7 +1760,7 @@ export const TEACHER_SILABUS_DATA: TeacherSilabusItem[] = [
     tema: "Kitabah: Anwa'ul Khabar & Tartibul Jumal",
     temaArab: 'مَهَارَةُ الْكِتَابَةِ وَالْقَوَاعِدِ',
     tarkib: "أَنْوَاعُ الْخَبَرِ (مفرد، جملة اسمية/فعلية + ضمير رابط، شبه جملة) & ترتيب الجمل",
-    alokasiWaktu: '3 Pertemuan (6 JP) • Buku Ajar Diko Saputra',
+    alokasiWaktu: '3 Pertemuan (6 JP) • Buku Ajar Diko Saputra, Akmalu Syauqi, & Muhammad Khalil',
     kompetensiDasar: [
       'Memahami makna dan struktur kalimat serta tata bahasa yang ada dalam teks berjudul Al Hajj wa Al Umratu (Haji dan Umrah).',
     ],

@@ -25,7 +25,7 @@ export const TutorChatView: React.FC = () => {
       sender: 'tutor',
       text: `السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ!
 
-Ahlan wa Sahlan! Saya **Ustadz Al-Bayan**, pendamping belajar Bahasa Arab Madrasah Aliyah (Materi **الحَجُّ وَالْعُمْرَةُ** oleh Diko Saputra).
+Ahlan wa Sahlan! Saya **Ustadz Al-Bayan**, pendamping belajar Bahasa Arab Madrasah Aliyah (Materi **الحَجُّ وَالْعُمْرَةُ** oleh Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil).
 Tanyakan apa saja seputar:
 1. **Mufrodat Haji & Umrah** (Istima', Kalam, Qira'ah, Kitabah)
 2. **Anwa'ul Khabar & Dhamir Rabith** (Mufrad, Jumlah Ismiyyah/Fi'liyyah, Syibhul Jumlah)

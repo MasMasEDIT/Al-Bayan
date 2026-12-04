@@ -265,7 +265,7 @@ export const LoginView: React.FC = () => {
             </div>
 
             <p className="text-xs sm:text-sm font-semibold text-sky-700 tracking-wide mb-2">
-              Buku Ajar Madrasah Aliyah Semester Gasal · Karya Diko Saputra
+              Buku Ajar Madrasah Aliyah Semester Gasal · Karya Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil
             </p>
 
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#09111e] tracking-tight leading-[1.12] text-balance">
@@ -581,12 +581,12 @@ export const LoginView: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-6 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-amber-400 text-slate-950 font-display font-extrabold flex items-center justify-center text-sm shrink-0">
-                DS
+              <div className="w-11 h-11 rounded-full bg-amber-400 text-slate-950 font-display font-extrabold flex items-center justify-center text-xs shrink-0">
+                TIM
               </div>
               <div>
-                <h4 className="font-display font-bold text-sm sm:text-base text-white">Diko Saputra, M.Pd.</h4>
-                <p className="text-xs text-amber-300">Penyusun Buku Ajar الحَجُّ وَالْعُمْرَةُ</p>
+                <h4 className="font-display font-bold text-sm sm:text-base text-white">Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil</h4>
+                <p className="text-xs text-amber-300">Tim Pengembang &amp; Penyusun الحَجُّ وَالْعُمْرَةُ</p>
               </div>
             </div>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
@@ -906,15 +906,16 @@ export const LoginView: React.FC = () => {
             </div>
 
             <div className="md:col-span-2 space-y-1.5 text-xs sm:text-sm">
-              <h4 className="font-display font-bold text-slate-950">Penyusun</h4>
+              <h4 className="font-display font-bold text-slate-950">Tim Pengembang</h4>
               <p className="font-bold text-slate-950">Diko Saputra</p>
-              <p className="font-medium text-slate-800">Madrasah Aliyah</p>
-              <p className="font-medium text-slate-800">Malang, 2026</p>
+              <p className="font-bold text-slate-950">Akmalu Syauqi</p>
+              <p className="font-bold text-slate-950">Muhammad Khalil</p>
+              <p className="font-medium text-slate-800">Madrasah Aliyah · 2026</p>
             </div>
           </div>
 
           <div className="pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-bold text-slate-900">
-            <span>Hak Cipta © 2026 DikoSaputra · Buku Ajar الحَجُّ وَالْعُمْرَةُ</span>
+            <span>Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil · Buku Ajar الحَجُّ وَالْعُمْرَةُ</span>
             <span className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Firebase Auth &amp; Firestore Terintegrasi</span>

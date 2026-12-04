@@ -519,7 +519,7 @@ export const GamesView: React.FC = () => {
             </button>
 
             <div className="px-3 py-1.5 rounded-xl bg-amber-950/70 border border-amber-500/40 text-[11px] text-amber-300 font-semibold">
-              Karya: <span className="font-extrabold text-white">DikoSaputra</span>
+              Pengembang: <span className="font-extrabold text-white">Diko Saputra, Akmalu Syauqi, &amp; Muhammad Khalil</span>
             </div>
           </div>
         </div>
@@ -1122,7 +1122,7 @@ export const GamesView: React.FC = () => {
       )}
 
       <div className="rounded-2xl bg-[#071a2e] border border-sky-900/60 p-4 text-center text-xs text-sky-200">
-        Arena Game Interaktif Al-Bayan • Buku Ajar <strong className="text-amber-300">الحَجُّ وَالْعُمْرَةُ</strong> • Hak Cipta © 2026 <strong className="text-amber-300">DikoSaputra</strong>
+        Arena Game Interaktif Al-Bayan • Buku Ajar <strong className="text-amber-300">الحَجُّ وَالْعُمْرَةُ</strong> • Hak Cipta © 2026 <strong className="text-amber-300">Diko Saputra, Akmalu Syauqi, dan Muhammad Khalil</strong>
       </div>
     </div>
   );
