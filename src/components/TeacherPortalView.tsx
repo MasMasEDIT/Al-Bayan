@@ -71,7 +71,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 
   // Student Recap Search, PDF Selection, and Edit/Delete Modal State
   const [studentSearch, setStudentSearch] = useState<string>('');
-  const [selectedPdfMeeting, setSelectedPdfMeeting] = useState<PertemuanId>('p1');
+  const [selectedPdfMeeting, setSelectedPdfMeeting] = useState<'all' | PertemuanId>('all');
   const [editingMember, setEditingMember] = useState<ClassMemberRecord | null>(null);
   const [deletingMember, setDeletingMember] = useState<ClassMemberRecord | null>(null);
   const [studentActionMsg, setStudentActionMsg] = useState<{
@@ -423,6 +423,291 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     doc.save(
       `Laporan_Pertemuan_${meeting.meetingNumber}_${activeClassCode || 'Kelas'}.pdf`
     );
+  };
+
+  const handleExportAllMeetingsPDF = () => {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const todayStr = new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    // Header Banner
+    doc.setFillColor(7, 23, 43);
+    doc.rect(0, 0, pageWidth, 30, 'F');
+    doc.setTextColor(251, 191, 36);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text('AL-BAYAN • LAPORAN HASIL PEMBELAJARAN BAHASA ARAB MA', 14, 11);
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(15);
+    doc.text('Rekap Lengkap Kehadiran & Nilai — Semua Pertemuan (P1–P4)', 14, 19);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(186, 230, 253);
+    doc.text(
+      "Materi: 4 Maharah (Istima', Kalam, Qira'ah, Kitabah) • Tema: Al-Hajju wal 'Umrah",
+      14,
+      25.5
+    );
+
+    // Metadata Info Box
+    doc.setTextColor(15, 23, 42);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(14, 35, pageWidth - 28, 22, 2, 2, 'FD');
+
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Kelas:', 18, 42);
+    doc.text('Kode Kelas:', 18, 48);
+    doc.text('Madrasah:', 18, 54);
+
+    doc.setFont('helvetica', 'normal');
+    doc.text(activeClassroom?.className || 'Kelas Bahasa Arab MA XII', 44, 42);
+    doc.text(activeClassCode || '-', 44, 48);
+    doc.text(
+      activeClassroom?.schoolName || userProfile?.schoolName || 'Madrasah Aliyah',
+      44,
+      54
+    );
+
+    const rightColLabelX = pageWidth / 2 + 12;
+    const rightColValX = pageWidth / 2 + 44;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Guru Pengampu:', rightColLabelX, 42);
+    doc.text('Cakupan Laporan:', rightColLabelX, 48);
+    doc.text('Tanggal Laporan:', rightColLabelX, 54);
+
+    doc.setFont('helvetica', 'normal');
+    doc.text(
+      userProfile?.displayName || activeClassroom?.teacherName || 'Guru Bahasa Arab',
+      rightColValX,
+      42
+    );
+    doc.text('Pertemuan 1 s.d. Pertemuan 4 (4 Maharah)', rightColValX, 48);
+    doc.text(todayStr, rightColValX, 54);
+
+    // Overall Class Summary
+    const keys: PertemuanId[] = ['p1', 'p2', 'p3', 'p4'];
+    const totalStudents = classMembers.length;
+    const fullyCompletedCount = classMembers.filter((m) =>
+      keys.every((k) => Boolean(m.completedSessions?.[k]))
+    ).length;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(7, 23, 43);
+    doc.text(
+      `Ringkasan Kelas (P1–P4):   Total Murid: ${totalStudents}   |   Kehadiran Keseluruhan: ${classStats.attendancePct}%   |   Rata-Rata Nilai Kelas: ${classStats.avgScore}/100   |   Tuntas Penuh (4/4): ${fullyCompletedCount}/${totalStudents}`,
+      14,
+      64
+    );
+
+    const getPredikat = (score: number | null | undefined) => {
+      if (typeof score !== 'number') return '-';
+      if (score >= 85) return 'Mumtaz';
+      if (score >= 75) return 'Jayyid Jiddan';
+      if (score >= 60) return 'Jayyid';
+      return 'Perlu Bimbingan';
+    };
+
+    const formatMeetingCell = (member: ClassMemberRecord, meetingId: PertemuanId) => {
+      const attended = member.attendance?.[meetingId];
+      const score = member.scores?.[meetingId];
+      const stepsDone = member.completedSteps?.[meetingId]?.length || 0;
+      const isDone = member.completedSessions?.[meetingId];
+      const line1 = `${attended ? 'Hadir' : 'Belum'} | Nilai: ${typeof score === 'number' ? score : '-'}`;
+      const line2 = `${stepsDone}/4 Lgk • ${isDone ? 'Tuntas' : 'Proses'}`;
+      return `${line1}\n${line2}`;
+    };
+
+    const tableBody =
+      classMembers.length > 0
+        ? classMembers.map((member, idx) => {
+            const scoreVals = keys
+              .map((k) => member.scores?.[k])
+              .filter((v): v is number => typeof v === 'number');
+            const avg =
+              scoreVals.length > 0
+                ? Math.round(scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length)
+                : null;
+            const doneCount = keys.filter((k) => member.completedSessions?.[k]).length;
+            return [
+              String(idx + 1),
+              member.displayName,
+              formatMeetingCell(member, 'p1'),
+              formatMeetingCell(member, 'p2'),
+              formatMeetingCell(member, 'p3'),
+              formatMeetingCell(member, 'p4'),
+              avg !== null ? String(avg) : '-',
+              `${doneCount}/4`,
+              getPredikat(avg),
+            ];
+          })
+        : [
+            [
+              '-',
+              'Belum ada murid yang bergabung ke Kode Kelas ini.',
+              '-',
+              '-',
+              '-',
+              '-',
+              '-',
+              '-',
+              '-',
+            ],
+          ];
+
+    autoTable(doc, {
+      startY: 68,
+      head: [
+        [
+          'No',
+          'Nama Murid',
+          "P1 (Istima')",
+          'P2 (Kalam)',
+          "P3 (Qira'ah)",
+          'P4 (Kitabah)',
+          'Rata2',
+          'Tuntas',
+          'Predikat',
+        ],
+      ],
+      body: tableBody,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [12, 74, 110],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+        halign: 'center',
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 2.5,
+        textColor: [30, 41, 59],
+        valign: 'middle',
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        1: { halign: 'left', cellWidth: 52, fontStyle: 'bold' },
+        2: { halign: 'center', cellWidth: 36 },
+        3: { halign: 'center', cellWidth: 36 },
+        4: { halign: 'center', cellWidth: 36 },
+        5: { halign: 'center', cellWidth: 36 },
+        6: { halign: 'center', cellWidth: 20, fontStyle: 'bold' },
+        7: { halign: 'center', cellWidth: 18 },
+        8: { halign: 'center', cellWidth: 25 },
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+    });
+
+    // Per-Meeting Breakdown Summary Table
+    const afterMainTableY = ((doc as any).lastAutoTable?.finalY || 110) + 8;
+    const summaryRows = MEETINGS_CURRICULUM.map((m) => {
+      const mId = m.id;
+      const hadir = classMembers.filter((mem) => mem.attendance?.[mId]).length;
+      const tuntas = classMembers.filter((mem) => mem.completedSessions?.[mId]).length;
+      const scores = classMembers
+        .map((mem) => mem.scores?.[mId])
+        .filter((v): v is number => typeof v === 'number');
+      const avgM =
+        scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+      const pctHadir = totalStudents > 0 ? Math.round((hadir / totalStudents) * 100) : 0;
+      return [
+        `Pertemuan ${m.meetingNumber}`,
+        `${m.maharahLabel} (${m.pagesRef})`,
+        `${hadir}/${totalStudents} (${pctHadir}%)`,
+        scores.length > 0 ? `${avgM} / 100` : '-',
+        `${tuntas}/${totalStudents}`,
+      ];
+    });
+
+    let summaryStartY = afterMainTableY;
+    if (summaryStartY + 48 > pageHeight - 16) {
+      doc.addPage();
+      summaryStartY = 18;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(7, 23, 43);
+    doc.text('Statistik Capaian Per Pertemuan:', 14, summaryStartY);
+
+    autoTable(doc, {
+      startY: summaryStartY + 3,
+      head: [['Pertemuan', 'Fokus Maharah & Halaman', 'Kehadiran', 'Rata-Rata Nilai', 'Tuntas']],
+      body: summaryRows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [7, 23, 43],
+        textColor: [251, 191, 36],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+        halign: 'center',
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 2.3,
+        textColor: [30, 41, 59],
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 36, fontStyle: 'bold' },
+        1: { halign: 'left', cellWidth: 113 },
+        2: { halign: 'center', cellWidth: 44 },
+        3: { halign: 'center', cellWidth: 40, fontStyle: 'bold' },
+        4: { halign: 'center', cellWidth: 36 },
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+    });
+
+    // Teacher Signature Block
+    const finalY = ((doc as any).lastAutoTable?.finalY || summaryStartY + 38) + 10;
+    let sigY = finalY;
+    if (sigY + 30 > pageHeight - 14) {
+      doc.addPage();
+      sigY = 22;
+    }
+
+    const sigX = pageWidth - 78;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`${todayStr}`, sigX, sigY);
+    doc.text('Guru Pengampu Bahasa Arab,', sigX, sigY + 5);
+    doc.setFont('helvetica', 'bold');
+    doc.text(
+      userProfile?.displayName || activeClassroom?.teacherName || 'Guru Bahasa Arab',
+      sigX,
+      sigY + 23
+    );
+
+    // Page Footer
+    const totalPages = doc.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      doc.setPage(i);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Al-Bayan • Buku Ajar Al-Hajju wal 'Umrah • Hak Cipta © 2026 Diko Saputra, Akmalu Syauqi, & Muhammad Khalil`,
+        14,
+        pageHeight - 9
+      );
+      doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - 36, pageHeight - 9);
+    }
+
+    doc.save(`Rekap_Semua_Pertemuan_P1-P4_${activeClassCode || 'Kelas'}.pdf`);
   };
 
   const handleGenerateExamQuestions = async () => {
@@ -821,9 +1106,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
               <select
                 aria-label="Pilih pertemuan untuk ekspor PDF"
                 value={selectedPdfMeeting}
-                onChange={(e) => setSelectedPdfMeeting(e.target.value as PertemuanId)}
+                onChange={(e) => setSelectedPdfMeeting(e.target.value as 'all' | PertemuanId)}
                 className="bg-transparent text-xs font-bold text-slate-800 px-2 py-1 focus:outline-none cursor-pointer"
               >
+                <option value="all">Semua Pertemuan (P1–P4)</option>
                 {MEETINGS_CURRICULUM.map((m) => (
                   <option key={m.id} value={m.id}>
                     Pertemuan {m.meetingNumber} ({m.maharahLabel})
@@ -832,7 +1118,13 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
               </select>
               <button
                 type="button"
-                onClick={() => handleExportMeetingPDF(selectedPdfMeeting)}
+                onClick={() => {
+                  if (selectedPdfMeeting === 'all') {
+                    handleExportAllMeetingsPDF();
+                  } else {
+                    handleExportMeetingPDF(selectedPdfMeeting);
+                  }
+                }}
                 className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <FileDown className="w-3.5 h-3.5" />
