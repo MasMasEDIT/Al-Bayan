@@ -182,6 +182,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId);
       allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId) &&
         incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
         incoming().role == existing().role &&
         incoming().createdAt == existing().createdAt;
       allow delete: if false;
@@ -260,7 +261,7 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/classes/$(classCode)) &&
           incoming().teacherUid == get(/databases/$(database)/documents/classes/$(classCode)).data.teacherUid;
 
-        // Tiered update: student updates own progress; owning teacher may adjust attendance/scores
+        // Tiered update: student updates own progress/displayName; owning teacher may edit student displayName, attendance, steps, scores, or completion status
         allow update: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
           isValidClassMember(incoming(), classCode, studentUid) &&
           incoming().studentUid == existing().studentUid &&
@@ -272,7 +273,7 @@ service cloud.firestore {
             (request.auth.uid == studentUid &&
               incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'attendance', 'completedSteps', 'scores', 'completedSessions', 'updatedAt'])) ||
             (existing().teacherUid == request.auth.uid &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['attendance', 'completedSteps', 'scores', 'completedSessions', 'updatedAt']))
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'attendance', 'completedSteps', 'scores', 'completedSessions', 'updatedAt']))
           );
 
         allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&

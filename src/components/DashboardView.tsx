@@ -35,12 +35,14 @@ import {
   KeyRound,
   LogOut,
   Loader2,
+  Pencil,
 } from 'lucide-react';
 
 interface DashboardViewProps {
   onNavigate: (tab: string) => void;
   onOpenMeeting: (meetingId: PertemuanId) => void;
   onOpenPresentation?: (meetingId: PertemuanId) => void;
+  onOpenProfile?: () => void;
 }
 
 type MenuFilter = 'all' | 'maharah' | 'interaktif' | 'ai';
@@ -49,6 +51,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onOpenMeeting,
   onOpenPresentation,
+  onOpenProfile,
 }) => {
   const {
     userProfile,
@@ -387,16 +390,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Right Hero Card: Educator Class Card (Guru) OR Student Level/XP/Streak/Lencana Card (Siswa) */}
           {isGuru ? (
             <div className="bg-slate-950/75 border border-amber-400/35 rounded-2xl p-5 min-w-[270px] backdrop-blur-md space-y-3">
-              <div className="flex items-center gap-3 pb-3 border-b border-sky-900/50">
-                <div className="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-sm shrink-0">
-                  <BookOpenCheck className="w-5 h-5" />
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-sky-900/50">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-sm shrink-0">
+                    <BookOpenCheck className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-white truncate">{userProfile?.displayName}</p>
+                    <p className="text-xs text-amber-300 font-semibold truncate">
+                      {activeTeacherClass ? activeTeacherClass.className : 'Mode Pendidik MA XII'}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="font-bold text-sm text-white truncate">{userProfile?.displayName}</p>
-                  <p className="text-xs text-amber-300 font-semibold truncate">
-                    {activeTeacherClass ? activeTeacherClass.className : 'Mode Pendidik MA XII'}
-                  </p>
-                </div>
+                {onOpenProfile && (
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    title="Ubah nama profil"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Ubah Nama</span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
@@ -440,15 +456,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="bg-slate-950/75 border border-sky-700/50 rounded-2xl p-5 min-w-[260px] backdrop-blur-md space-y-3">
-              <div className="flex items-center gap-3 pb-3 border-b border-sky-900/50">
-                <div className="w-10 h-10 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-sm ring-2 ring-amber-400/40">
-                  {userProfile?.displayName?.[0] || 'S'}
+            <div className="bg-slate-950/75 border border-sky-700/50 rounded-2xl p-5 min-w-[270px] backdrop-blur-md space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-sky-900/50">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-sm ring-2 ring-amber-400/40 shrink-0">
+                    {userProfile?.displayName?.[0] || 'S'}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-white truncate">{userProfile?.displayName}</p>
+                    <p className="text-xs text-amber-300 font-medium truncate">{levelTitle}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-bold text-sm text-white line-clamp-1">{userProfile?.displayName}</p>
-                  <p className="text-xs text-amber-300 font-medium">{levelTitle}</p>
-                </div>
+                {onOpenProfile && (
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    title="Ubah nama profil"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Ubah Nama</span>
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1.5">

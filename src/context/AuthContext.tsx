@@ -139,6 +139,21 @@ interface AuthContextType {
   setActiveTeacherClass: (classCode: string) => Promise<void>;
   joinClassByCode: (rawCode: string) => Promise<{ ok: boolean; className?: string; error?: string }>;
   leaveJoinedClass: () => Promise<void>;
+  updateUserProfile: (updates: {
+    displayName: string;
+    schoolName?: string;
+    kelas?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  updateStudentMember: (
+    studentUid: string,
+    updates: {
+      displayName: string;
+      attendance: Record<PertemuanId, boolean>;
+      scores: Record<PertemuanId, number | null>;
+      completedSessions: Record<PertemuanId, boolean>;
+    }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  removeStudentMember: (studentUid: string) => Promise<{ ok: boolean; error?: string }>;
   recordSessionAttendance: (sessionId: PertemuanId) => Promise<void>;
   toggleSessionStep: (
     sessionId: PertemuanId,
@@ -416,7 +431,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [currentUser]);
 
-  // Listen to student's joined classroom metadata (if joinedClassCode exists)
+  // Listen to student's joined classroom metadata and active membership (if joinedClassCode exists)
   useEffect(() => {
     const code = userProfile?.joinedClassCode?.trim().toUpperCase();
     if (!currentUser || !code) {
@@ -441,10 +456,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
 
+    if (userProfile?.role === 'guru') {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const memberPath = `classes/${code}/members/${currentUser.uid}`;
+    const memberRef = doc(db, 'classes', code, 'members', currentUser.uid);
+    const unsubMember = onSnapshot(
+      memberRef,
+      async (memberSnap) => {
+        if (cancelled) return;
+        if (!memberSnap.exists()) {
+          setJoinedClass(null);
+          setClassroomNotice(
+            `Keanggotaan Anda pada kelas ${code} telah dihapus oleh guru atau kelas sudah tidak aktif.`
+          );
+          try {
+            await updateDoc(doc(db, 'users', currentUser.uid), {
+              joinedClassCode: '',
+              updatedAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            logNonFatalClassroomError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+          }
+        }
+      },
+      (err) => {
+        if (!cancelled) {
+          logNonFatalClassroomError(err, OperationType.GET, memberPath);
+        }
+      }
+    );
+
     return () => {
       cancelled = true;
+      unsubMember();
     };
-  }, [currentUser, userProfile?.joinedClassCode]);
+  }, [currentUser, userProfile?.joinedClassCode, userProfile?.role]);
 
   // Listen to teacher's classrooms (only when role === 'guru')
   useEffect(() => {
@@ -802,73 +852,110 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ==================== CLASSROOM MANAGEMENT & 4-MEETING SYNC ====================
   const syncMemberProgressToClass = async (
-    nextMap: Record<PertemuanId, SessionProgressRecord>
+    nextMap: Record<PertemuanId, SessionProgressRecord>,
+    changedSessionId?: PertemuanId
   ) => {
-    if (!currentUser || !userProfile?.joinedClassCode) return;
-    const code = userProfile.joinedClassCode.trim().toUpperCase();
+    const activeProfile = userProfileRef.current || userProfile;
+    if (!currentUser || !activeProfile?.joinedClassCode) return;
+    const code = activeProfile.joinedClassCode.trim().toUpperCase();
     if (!/^[A-Z0-9]{4,10}$/.test(code)) return;
 
     const memberPath = `classes/${code}/members/${currentUser.uid}`;
     try {
       const memberRef = doc(db, 'classes', code, 'members', currentUser.uid);
       const snap = await getDoc(memberRef);
+      if (!snap.exists()) return;
 
-      const attendance = {
-        p1: nextMap.p1.attended,
-        p2: nextMap.p2.attended,
-        p3: nextMap.p3.attended,
-        p4: nextMap.p4.attended,
+      const existingData = snap.data() as Partial<ClassMemberRecord>;
+
+      const attendance: Record<PertemuanId, boolean> = {
+        p1:
+          !changedSessionId || changedSessionId === 'p1'
+            ? nextMap.p1.attended || Boolean(existingData.attendance?.p1)
+            : Boolean(existingData.attendance?.p1),
+        p2:
+          !changedSessionId || changedSessionId === 'p2'
+            ? nextMap.p2.attended || Boolean(existingData.attendance?.p2)
+            : Boolean(existingData.attendance?.p2),
+        p3:
+          !changedSessionId || changedSessionId === 'p3'
+            ? nextMap.p3.attended || Boolean(existingData.attendance?.p3)
+            : Boolean(existingData.attendance?.p3),
+        p4:
+          !changedSessionId || changedSessionId === 'p4'
+            ? nextMap.p4.attended || Boolean(existingData.attendance?.p4)
+            : Boolean(existingData.attendance?.p4),
       };
-      const completedSteps = {
-        p1: nextMap.p1.completedSteps.slice(0, 4),
-        p2: nextMap.p2.completedSteps.slice(0, 4),
-        p3: nextMap.p3.completedSteps.slice(0, 4),
-        p4: nextMap.p4.completedSteps.slice(0, 4),
+      const completedSteps: Record<PertemuanId, MeetingStepId[]> = {
+        p1:
+          !changedSessionId || changedSessionId === 'p1'
+            ? nextMap.p1.completedSteps.slice(0, 4)
+            : (existingData.completedSteps?.p1 || []).slice(0, 4),
+        p2:
+          !changedSessionId || changedSessionId === 'p2'
+            ? nextMap.p2.completedSteps.slice(0, 4)
+            : (existingData.completedSteps?.p2 || []).slice(0, 4),
+        p3:
+          !changedSessionId || changedSessionId === 'p3'
+            ? nextMap.p3.completedSteps.slice(0, 4)
+            : (existingData.completedSteps?.p3 || []).slice(0, 4),
+        p4:
+          !changedSessionId || changedSessionId === 'p4'
+            ? nextMap.p4.completedSteps.slice(0, 4)
+            : (existingData.completedSteps?.p4 || []).slice(0, 4),
       };
-      const scores = {
-        p1: nextMap.p1.quizTaken ? nextMap.p1.quizScore : null,
-        p2: nextMap.p2.quizTaken ? nextMap.p2.quizScore : null,
-        p3: nextMap.p3.quizTaken ? nextMap.p3.quizScore : null,
-        p4: nextMap.p4.quizTaken ? nextMap.p4.quizScore : null,
+      const scores: Record<PertemuanId, number | null> = {
+        p1:
+          !changedSessionId || changedSessionId === 'p1'
+            ? nextMap.p1.quizTaken
+              ? nextMap.p1.quizScore
+              : existingData.scores?.p1 ?? null
+            : existingData.scores?.p1 ?? null,
+        p2:
+          !changedSessionId || changedSessionId === 'p2'
+            ? nextMap.p2.quizTaken
+              ? nextMap.p2.quizScore
+              : existingData.scores?.p2 ?? null
+            : existingData.scores?.p2 ?? null,
+        p3:
+          !changedSessionId || changedSessionId === 'p3'
+            ? nextMap.p3.quizTaken
+              ? nextMap.p3.quizScore
+              : existingData.scores?.p3 ?? null
+            : existingData.scores?.p3 ?? null,
+        p4:
+          !changedSessionId || changedSessionId === 'p4'
+            ? nextMap.p4.quizTaken
+              ? nextMap.p4.quizScore
+              : existingData.scores?.p4 ?? null
+            : existingData.scores?.p4 ?? null,
       };
-      const completedSessions = {
-        p1: nextMap.p1.completed,
-        p2: nextMap.p2.completed,
-        p3: nextMap.p3.completed,
-        p4: nextMap.p4.completed,
+      const completedSessions: Record<PertemuanId, boolean> = {
+        p1:
+          !changedSessionId || changedSessionId === 'p1'
+            ? nextMap.p1.completed || Boolean(existingData.completedSessions?.p1)
+            : Boolean(existingData.completedSessions?.p1),
+        p2:
+          !changedSessionId || changedSessionId === 'p2'
+            ? nextMap.p2.completed || Boolean(existingData.completedSessions?.p2)
+            : Boolean(existingData.completedSessions?.p2),
+        p3:
+          !changedSessionId || changedSessionId === 'p3'
+            ? nextMap.p3.completed || Boolean(existingData.completedSessions?.p3)
+            : Boolean(existingData.completedSessions?.p3),
+        p4:
+          !changedSessionId || changedSessionId === 'p4'
+            ? nextMap.p4.completed || Boolean(existingData.completedSessions?.p4)
+            : Boolean(existingData.completedSessions?.p4),
       };
 
-      const safeName = (userProfile.displayName || currentUser.displayName || 'Siswa MA').slice(
-        0,
-        80
-      );
-
-      if (snap.exists()) {
-        await updateDoc(memberRef, {
-          displayName: safeName,
-          attendance,
-          completedSteps,
-          scores,
-          completedSessions,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        const classSnap = await getDoc(doc(db, 'classes', code));
-        if (!classSnap.exists()) return;
-        const classData = classSnap.data() as ClassroomRecord;
-        await setDoc(memberRef, {
-          studentUid: currentUser.uid,
-          teacherUid: classData.teacherUid,
-          classCode: code,
-          displayName: safeName,
-          attendance,
-          completedSteps,
-          scores,
-          completedSessions,
-          joinedAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
+      await updateDoc(memberRef, {
+        attendance,
+        completedSteps,
+        scores,
+        completedSessions,
+        updatedAt: serverTimestamp(),
+      });
     } catch (err) {
       logNonFatalClassroomError(err, OperationType.WRITE, memberPath);
     }
@@ -1093,6 +1180,211 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateUserProfile = async (updates: {
+    displayName: string;
+    schoolName?: string;
+    kelas?: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || !profile) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+
+    const cleanName = updates.displayName.trim().slice(0, 80);
+    if (cleanName.length < 1) {
+      return { ok: false, error: 'Nama profil tidak boleh kosong.' };
+    }
+
+    const cleanSchool =
+      updates.schoolName !== undefined
+        ? updates.schoolName.trim().slice(0, 120)
+        : profile.schoolName || '';
+    const cleanKelas =
+      updates.kelas !== undefined ? updates.kelas.trim().slice(0, 100) : profile.kelas || '';
+
+    const userDocPath = `users/${currentUser.uid}`;
+    try {
+      try {
+        await updateProfile(currentUser, { displayName: cleanName });
+      } catch (authErr) {
+        console.warn('Auth updateProfile warning:', authErr);
+      }
+
+      const nextIso = new Date().toISOString();
+      await updateDoc(doc(db, 'users', currentUser.uid), {
+        displayName: cleanName,
+        schoolName: cleanSchool,
+        kelas: cleanKelas,
+        updatedAt: nextIso,
+      });
+
+      const updatedProfile: UserProfile = {
+        ...profile,
+        displayName: cleanName,
+        schoolName: cleanSchool,
+        kelas: cleanKelas,
+        updatedAt: nextIso,
+      };
+      userProfileRef.current = updatedProfile;
+      setUserProfile(updatedProfile);
+
+      if (profile.role === 'siswa' && profile.joinedClassCode) {
+        const code = profile.joinedClassCode.trim().toUpperCase();
+        if (/^[A-Z0-9]{4,10}$/.test(code)) {
+          const memberRef = doc(db, 'classes', code, 'members', currentUser.uid);
+          try {
+            const memberSnap = await getDoc(memberRef);
+            if (memberSnap.exists()) {
+              await updateDoc(memberRef, {
+                displayName: cleanName,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          } catch (syncErr) {
+            logNonFatalClassroomError(
+              syncErr,
+              OperationType.UPDATE,
+              `classes/${code}/members/${currentUser.uid}`
+            );
+          }
+        }
+      }
+
+      if (profile.role === 'guru' && teacherClasses.length > 0) {
+        await Promise.all(
+          teacherClasses.map(async (cls) => {
+            try {
+              await updateDoc(doc(db, 'classes', cls.classCode), {
+                teacherName: cleanName,
+                ...(updates.schoolName !== undefined
+                  ? { schoolName: cleanSchool || 'Madrasah Aliyah' }
+                  : {}),
+                updatedAt: serverTimestamp(),
+              });
+            } catch (clsErr) {
+              logNonFatalClassroomError(clsErr, OperationType.UPDATE, `classes/${cls.classCode}`);
+            }
+          })
+        );
+      }
+
+      return { ok: true };
+    } catch (err: any) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, userDocPath);
+      } catch (loggedErr: any) {
+        console.error('Update profile failed:', loggedErr);
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal menyimpan profil karena aturan keamanan Firestore menolak pembaruan.'
+          : msg || 'Gagal memperbarui nama profil.',
+      };
+    }
+  };
+
+  const updateStudentMember = async (
+    studentUid: string,
+    updates: {
+      displayName: string;
+      attendance: Record<PertemuanId, boolean>;
+      scores: Record<PertemuanId, number | null>;
+      completedSessions: Record<PertemuanId, boolean>;
+    }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru' || !activeClassCode) {
+      return { ok: false, error: 'Hanya guru pemilik kelas aktif yang dapat mengedit murid.' };
+    }
+
+    const cleanName = updates.displayName.trim().slice(0, 80);
+    if (cleanName.length < 1) {
+      return { ok: false, error: 'Nama murid tidak boleh kosong.' };
+    }
+
+    const normalizedScores: Record<PertemuanId, number | null> = {
+      p1:
+        typeof updates.scores.p1 === 'number' && !Number.isNaN(updates.scores.p1)
+          ? Math.max(0, Math.min(100, Math.round(updates.scores.p1)))
+          : null,
+      p2:
+        typeof updates.scores.p2 === 'number' && !Number.isNaN(updates.scores.p2)
+          ? Math.max(0, Math.min(100, Math.round(updates.scores.p2)))
+          : null,
+      p3:
+        typeof updates.scores.p3 === 'number' && !Number.isNaN(updates.scores.p3)
+          ? Math.max(0, Math.min(100, Math.round(updates.scores.p3)))
+          : null,
+      p4:
+        typeof updates.scores.p4 === 'number' && !Number.isNaN(updates.scores.p4)
+          ? Math.max(0, Math.min(100, Math.round(updates.scores.p4)))
+          : null,
+    };
+
+    const normalizedAttendance: Record<PertemuanId, boolean> = {
+      p1: Boolean(updates.attendance.p1),
+      p2: Boolean(updates.attendance.p2),
+      p3: Boolean(updates.attendance.p3),
+      p4: Boolean(updates.attendance.p4),
+    };
+
+    const normalizedCompleted: Record<PertemuanId, boolean> = {
+      p1: Boolean(updates.completedSessions.p1),
+      p2: Boolean(updates.completedSessions.p2),
+      p3: Boolean(updates.completedSessions.p3),
+      p4: Boolean(updates.completedSessions.p4),
+    };
+
+    const memberPath = `classes/${activeClassCode}/members/${studentUid}`;
+    try {
+      await updateDoc(doc(db, 'classes', activeClassCode, 'members', studentUid), {
+        displayName: cleanName,
+        attendance: normalizedAttendance,
+        scores: normalizedScores,
+        completedSessions: normalizedCompleted,
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalClassroomError(err, OperationType.UPDATE, memberPath);
+      if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+        return {
+          ok: false,
+          error:
+            'Perubahan ditolak aturan Firestore. Pastikan aturan firestore.rules terbaru di project Firebase Console sudah diperbarui.',
+        };
+      }
+      return { ok: false, error: msg || 'Gagal memperbarui data murid.' };
+    }
+  };
+
+  const removeStudentMember = async (
+    studentUid: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru' || !activeClassCode) {
+      return { ok: false, error: 'Hanya guru pemilik kelas aktif yang dapat menghapus murid.' };
+    }
+
+    const memberPath = `classes/${activeClassCode}/members/${studentUid}`;
+    try {
+      await deleteDoc(doc(db, 'classes', activeClassCode, 'members', studentUid));
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalClassroomError(err, OperationType.DELETE, memberPath);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Tidak memiliki izin menghapus murid pada kelas ini.'
+          : msg || 'Gagal menghapus murid dari kelas.',
+      };
+    }
+  };
+
   const writeSessionProgress = async (
     sessionId: PertemuanId,
     nextRecord: SessionProgressRecord
@@ -1107,7 +1399,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSessionProgressMap(nextMap);
     try {
       await setDoc(doc(db, 'users', currentUser.uid, 'session_progress', sessionId), nextRecord);
-      await syncMemberProgressToClass(nextMap);
+      await syncMemberProgressToClass(nextMap, sessionId);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, path);
     }
@@ -1278,6 +1570,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setActiveTeacherClass,
         joinClassByCode,
         leaveJoinedClass,
+        updateUserProfile,
+        updateStudentMember,
+        removeStudentMember,
         recordSessionAttendance,
         toggleSessionStep,
         recordSessionQuizScore,

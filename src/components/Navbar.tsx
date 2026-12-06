@@ -15,15 +15,22 @@ import {
   KeyRound,
   BookOpen,
   Compass,
+  Pencil,
 } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onStartTour: () => void;
+  onOpenProfile: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onStartTour }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  activeTab,
+  setActiveTab,
+  onStartTour,
+  onOpenProfile,
+}) => {
   const { currentUser, userProfile, activeClassCode, logout, isStudentPreview, setStudentPreview } = useAuth();
   const isActualGuru = userProfile?.role === 'guru';
   const isGuru = isActualGuru && !isStudentPreview;
@@ -191,19 +198,30 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onStart
               <span className="hidden sm:inline">Panduan</span>
             </button>
 
-            {/* User Avatar */}
-            {currentUser?.photoURL ? (
-              <img
-                src={currentUser.photoURL}
-                alt={currentUser.displayName || 'Pengguna'}
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full ring-2 ring-amber-400/30 object-cover shrink-0"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-xs ring-1 ring-sky-400/30 shrink-0">
-                {currentUser?.displayName?.[0] || 'U'}
-              </div>
-            )}
+            {/* Clickable User Avatar & Name -> Open Profile Edit Modal */}
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              title="Ubah nama & profil akun"
+              className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-amber-400/25 transition-colors cursor-pointer shrink-0"
+            >
+              {currentUser?.photoURL ? (
+                <img
+                  src={currentUser.photoURL}
+                  alt={userProfile?.displayName || currentUser.displayName || 'Pengguna'}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-full ring-1 ring-amber-400/40 object-cover shrink-0"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-sky-900 text-sky-100 flex items-center justify-center font-bold text-xs ring-1 ring-sky-400/30 shrink-0">
+                  {(userProfile?.displayName || currentUser?.displayName || 'U')[0]}
+                </div>
+              )}
+              <span className="hidden sm:inline text-xs font-semibold text-white max-w-[120px] truncate">
+                {userProfile?.displayName || currentUser?.displayName || 'Ubah Profil'}
+              </span>
+              <Pencil className="w-3 h-3 text-amber-300 shrink-0" />
+            </button>
 
             {/* Logout Button */}
             <button

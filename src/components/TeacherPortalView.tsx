@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { TEACHER_SILABUS_DATA } from '../data/learningData';
 import { MEETINGS_CURRICULUM } from '../data/meetingsData';
 import { useAuth } from '../context/AuthContext';
-import { PertemuanId } from '../types';
+import { ClassMemberRecord, PertemuanId } from '../types';
 import { ClassPerformanceSummary } from './ClassPerformanceSummary';
+import { EditStudentModal, DeleteStudentModal } from './StudentManageModals';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -28,16 +29,20 @@ import {
   CheckCircle2,
   ArrowRight,
   KeyRound,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 
 interface TeacherPortalViewProps {
   onOpenMeeting: (meetingId: PertemuanId) => void;
   onOpenPresentation: (meetingId: PertemuanId, startSlide?: number) => void;
+  onOpenProfile?: () => void;
 }
 
 export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   onOpenMeeting,
   onOpenPresentation,
+  onOpenProfile,
 }) => {
   const {
     userProfile,
@@ -46,6 +51,8 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     activeClassCode,
     setActiveTeacherClass,
     createClassroom,
+    updateStudentMember,
+    removeStudentMember,
     classMembers,
     classroomNotice,
   } = useAuth();
@@ -62,9 +69,15 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     null
   );
 
-  // Student Recap Search & PDF Meeting Selection State
+  // Student Recap Search, PDF Selection, and Edit/Delete Modal State
   const [studentSearch, setStudentSearch] = useState<string>('');
   const [selectedPdfMeeting, setSelectedPdfMeeting] = useState<PertemuanId>('p1');
+  const [editingMember, setEditingMember] = useState<ClassMemberRecord | null>(null);
+  const [deletingMember, setDeletingMember] = useState<ClassMemberRecord | null>(null);
+  const [studentActionMsg, setStudentActionMsg] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
 
   // AI Exam Generator State for Teachers
   const [examTopic, setExamTopic] = useState<string>(
@@ -463,6 +476,18 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-400/30 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                title="Ubah nama tampilan profil guru"
+              >
+                <Pencil className="w-3.5 h-3.5 text-amber-300" />
+                <span>Ubah Nama Profil</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => onOpenPresentation(selectedGuideMeeting, 0)}
@@ -876,24 +901,45 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           />
         </div>
 
+        {/* Action feedback banner when teacher edits or deletes a student */}
+        {studentActionMsg && (
+          <div
+            className={`px-4 py-3 rounded-2xl border text-xs font-medium flex items-center justify-between gap-2 ${
+              studentActionMsg.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            <span>{studentActionMsg.text}</span>
+            <button
+              type="button"
+              onClick={() => setStudentActionMsg(null)}
+              className="text-[11px] font-bold underline cursor-pointer shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {/* Clean Aligned Gradebook Table */}
         <div className="overflow-x-auto border border-slate-200 rounded-2xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                <th className="py-3 px-4">Nama Murid</th>
-                <th className="py-3 px-3 text-center">P1 (Istima&apos;)</th>
-                <th className="py-3 px-3 text-center">P2 (Kalam)</th>
-                <th className="py-3 px-3 text-center">P3 (Qira&apos;ah)</th>
-                <th className="py-3 px-3 text-center">P4 (Kitabah)</th>
-                <th className="py-3 px-4 text-right">Rata-Rata</th>
-                <th className="py-3 px-4 text-right">Tuntas</th>
+                <th className="py-3 px-3">Nama Murid</th>
+                <th className="py-3 px-2 text-center">P1 (Istima&apos;)</th>
+                <th className="py-3 px-2 text-center">P2 (Kalam)</th>
+                <th className="py-3 px-2 text-center">P3 (Qira&apos;ah)</th>
+                <th className="py-3 px-2 text-center">P4 (Kitabah)</th>
+                <th className="py-3 px-2.5 text-right">Rata2</th>
+                <th className="py-3 px-2.5 text-right">Tuntas</th>
+                <th className="py-3 px-3 text-right print:hidden">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 tabular-nums">
               {filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 px-4 text-center text-slate-500">
+                  <td colSpan={8} className="py-10 px-4 text-center text-slate-500">
                     {classMembers.length === 0
                       ? activeClassCode
                         ? `Belum ada murid yang bergabung ke kode ${activeClassCode}. Bagikan Kode Kelas agar murid masuk.`
@@ -915,12 +961,12 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 
                   return (
                     <tr key={member.studentUid} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-bold text-slate-900">{member.displayName}</td>
+                      <td className="py-3 px-3 font-bold text-slate-900">{member.displayName}</td>
                       {keys.map((k) => {
                         const attended = member.attendance?.[k];
                         const score = member.scores?.[k];
                         return (
-                          <td key={k} className="py-3 px-3 text-center">
+                          <td key={k} className="py-3 px-2 text-center">
                             <div className="inline-flex flex-col items-center">
                               <span
                                 className={`font-semibold ${
@@ -936,14 +982,42 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                           </td>
                         );
                       })}
-                      <td className="py-3 px-4 text-right font-extrabold text-sky-800">
+                      <td className="py-3 px-2.5 text-right font-extrabold text-sky-800">
                         {avg !== null ? avg : '-'}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-700">
+                      <td className="py-3 px-2.5 text-right font-bold text-slate-700">
                         <span className="inline-flex items-center gap-1 justify-end">
                           {doneCount === 4 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                           <span>{doneCount}/4</span>
                         </span>
+                      </td>
+                      <td className="py-3 px-3 text-right print:hidden">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStudentActionMsg(null);
+                              setEditingMember(member);
+                            }}
+                            title={`Edit data ${member.displayName}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStudentActionMsg(null);
+                              setDeletingMember(member);
+                            }}
+                            title={`Hapus ${member.displayName} dari kelas`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -952,6 +1026,41 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
             </tbody>
           </table>
         </div>
+
+        {editingMember && (
+          <EditStudentModal
+            member={editingMember}
+            onSave={async (studentUid, updates) => {
+              const res = await updateStudentMember(studentUid, updates);
+              if (res.ok) {
+                setStudentActionMsg({
+                  type: 'ok',
+                  text: `Data murid "${updates.displayName.trim()}" berhasil diperbarui.`,
+                });
+              }
+              return res;
+            }}
+            onClose={() => setEditingMember(null)}
+          />
+        )}
+
+        {deletingMember && (
+          <DeleteStudentModal
+            member={deletingMember}
+            onConfirm={async (studentUid) => {
+              const removedName = deletingMember.displayName;
+              const res = await removeStudentMember(studentUid);
+              if (res.ok) {
+                setStudentActionMsg({
+                  type: 'ok',
+                  text: `Murid "${removedName}" berhasil dihapus dari daftar kelas.`,
+                });
+              }
+              return res;
+            }}
+            onClose={() => setDeletingMember(null)}
+          />
+        )}
       </section>
 
       {/* ==================== 4. SILABUS & ATP 4 MAHARAH ==================== */}

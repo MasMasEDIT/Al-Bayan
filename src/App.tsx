@@ -21,6 +21,7 @@ import { VideoLearningView } from './components/VideoLearningView';
 import { QiraahView } from './components/QiraahView';
 import { MeetingsView } from './components/MeetingsView';
 import { PresentationModal } from './components/PresentationModal';
+import { ProfileModal } from './components/ProfileModal';
 import { MEETINGS_CURRICULUM } from './data/meetingsData';
 import { PertemuanId } from './types';
 import {
@@ -104,6 +105,7 @@ const MainAppContent: React.FC = () => {
     meetingId: PertemuanId;
     slideIndex: number;
   } | null>(null);
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [manualTourRequested, setManualTourRequested] = useState<boolean>(false);
   const lastEffectiveGuruRef = useRef<boolean | undefined>(undefined);
   const activeTourRef = useRef<Tour | null>(null);
@@ -214,7 +216,12 @@ const MainAppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f8f7f2] flex flex-col selection:bg-amber-500 selection:text-slate-950">
-      <Navbar activeTab={effectiveTab} setActiveTab={setActiveTab} onStartTour={handleStartTour} />
+      <Navbar
+        activeTab={effectiveTab}
+        setActiveTab={setActiveTab}
+        onStartTour={handleStartTour}
+        onOpenProfile={() => setProfileModalOpen(true)}
+      />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
         {effectiveTab !== homeTab && (
@@ -254,6 +261,7 @@ const MainAppContent: React.FC = () => {
             onNavigate={setActiveTab}
             onOpenMeeting={handleOpenMeeting}
             onOpenPresentation={handleOpenPresentation}
+            onOpenProfile={() => setProfileModalOpen(true)}
           />
         )}
         {effectiveTab === 'meetings' && (
@@ -277,6 +285,7 @@ const MainAppContent: React.FC = () => {
           <TeacherPortalView
             onOpenMeeting={handleOpenMeeting}
             onOpenPresentation={handleOpenPresentation}
+            onOpenProfile={() => setProfileModalOpen(true)}
           />
         )}
       </main>
@@ -290,6 +299,8 @@ const MainAppContent: React.FC = () => {
           onClose={() => setPresentationState(null)}
         />
       )}
+
+      {profileModalOpen && <ProfileModal onClose={() => setProfileModalOpen(false)} />}
 
       {/* Islamic Royal Footer with Copyright Tim Pengembang */}
       <footer className="border-t border-amber-500/20 bg-gradient-to-b from-[#071a2e] to-[#04101d] text-white py-8 px-4 sm:px-6 print:hidden">
