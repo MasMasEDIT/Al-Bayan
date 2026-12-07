@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { TEACHER_SILABUS_DATA } from '../data/learningData';
 import { MEETINGS_CURRICULUM } from '../data/meetingsData';
 import { useAuth } from '../context/AuthContext';
-import { ClassMemberRecord, PertemuanId } from '../types';
+import { ClassMemberRecord, ObserverNoteStatus, PertemuanId } from '../types';
 import { ClassPerformanceSummary } from './ClassPerformanceSummary';
 import { EditStudentModal, DeleteStudentModal } from './StudentManageModals';
 import { StudentFeedbackView } from './StudentFeedbackView';
@@ -33,6 +33,13 @@ import {
   Pencil,
   Trash2,
   MessageSquarePlus,
+  Eye,
+  Link2,
+  Star,
+  UserX,
+  AlertCircle,
+  Mail,
+  MailPlus,
 } from 'lucide-react';
 
 interface TeacherPortalViewProps {
@@ -57,6 +64,15 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     removeStudentMember,
     classMembers,
     classroomNotice,
+    classObservers,
+    observerEmailInvites,
+    observerNotes,
+    observerNotice,
+    configureClassObserver,
+    inviteObserverByEmail,
+    removeObserverEmailInvite,
+    removeClassObserver,
+    replyToObserverNote,
   } = useAuth();
 
   const [selectedBab, setSelectedBab] = useState<number>(1);
@@ -70,6 +86,25 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   const [classFormMsg, setClassFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
+
+  // Observer / Dosen Pengampu Config & Notes State
+  const [obsCourseName, setObsCourseName] = useState<string>(
+    'Pembelajaran Bahasa Arab Berbasis Online'
+  );
+  const [obsLecturerName, setObsLecturerName] = useState<string>(
+    'Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+  );
+  const [obsPin, setObsPin] = useState<string>('FERY26');
+  const [savingObs, setSavingObs] = useState<boolean>(false);
+  const [obsMsg, setObsMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [revokingObsUid, setRevokingObsUid] = useState<string | null>(null);
+  const [obsInviteEmail, setObsInviteEmail] = useState<string>('mohferyfauzi.fs@um.ac.id');
+  const [invitingByEmail, setInvitingByEmail] = useState<boolean>(false);
+  const [deletingEmailInviteId, setDeletingEmailInviteId] = useState<string | null>(null);
+  const [obsReplyDrafts, setObsReplyDrafts] = useState<
+    Record<string, { status: ObserverNoteStatus; teacherReply: string }>
+  >({});
+  const [savingObsNoteId, setSavingObsNoteId] = useState<string | null>(null);
 
   // Student Recap Search, PDF Selection, and Edit/Delete Modal State
   const [studentSearch, setStudentSearch] = useState<string>('');
@@ -99,10 +134,153 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     MEETINGS_CURRICULUM.find((m) => m.id === selectedGuideMeeting) || MEETINGS_CURRICULUM[0];
   const activeClassroom = teacherClasses.find((c) => c.classCode === activeClassCode) || null;
 
+  useEffect(() => {
+    if (!activeClassroom) return;
+    setObsCourseName(
+      activeClassroom.courseName || 'Pembelajaran Bahasa Arab Berbasis Online'
+    );
+    setObsLecturerName(
+      activeClassroom.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+    );
+    setObsPin(activeClassroom.observerCode || 'FERY26');
+    setObsMsg(null);
+  }, [
+    activeClassroom?.classCode,
+    activeClassroom?.courseName,
+    activeClassroom?.lecturerName,
+    activeClassroom?.observerCode,
+  ]);
+
   const handleCopyText = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2500);
+  };
+
+  const handleSaveObserverConfig = async (enableState: boolean) => {
+    if (!activeClassroom) return;
+    setObsMsg(null);
+    setSavingObs(true);
+    try {
+      const res = await configureClassObserver({
+        classCode: activeClassroom.classCode,
+        courseName: obsCourseName,
+        lecturerName: obsLecturerName,
+        observerCode: obsPin,
+        observerEnabled: enableState,
+      });
+      if (res.ok) {
+        setObsMsg({
+          type: 'ok',
+          text: enableState
+            ? `Mode Observer aktif untuk ${obsLecturerName}. PIN Pengamat: ${res.observerCode}`
+            : 'Akses Observer untuk kelas ini dinonaktifkan sementara.',
+        });
+      } else {
+        setObsMsg({
+          type: 'err',
+          text: res.error || 'Gagal menyimpan pengaturan Observer.',
+        });
+      }
+    } finally {
+      setSavingObs(false);
+    }
+  };
+
+  const handleRevokeObserver = async (observerUid: string, name: string) => {
+    if (!activeClassroom) return;
+    setObsMsg(null);
+    setRevokingObsUid(observerUid);
+    try {
+      const res = await removeClassObserver(activeClassroom.classCode, observerUid);
+      if (res.ok) {
+        setObsMsg({
+          type: 'ok',
+          text: `Akses observer untuk "${name}" telah dicabut.`,
+        });
+      } else {
+        setObsMsg({
+          type: 'err',
+          text: res.error || 'Gagal mencabut akses observer.',
+        });
+      }
+    } finally {
+      setRevokingObsUid(null);
+    }
+  };
+
+  const activeClassEmailInvites = useMemo(
+    () => observerEmailInvites.filter((inv) => inv.classCode === activeClassCode),
+    [observerEmailInvites, activeClassCode]
+  );
+
+  const handleInviteObserverByEmail = async () => {
+    if (!activeClassroom) return;
+    setObsMsg(null);
+    setInvitingByEmail(true);
+    try {
+      const targetEmail = obsInviteEmail.trim().toLowerCase();
+      const res = await inviteObserverByEmail({
+        classCode: activeClassroom.classCode,
+        email: targetEmail,
+        courseName: obsCourseName,
+        lecturerName: obsLecturerName,
+        observerCode: obsPin,
+      });
+      if (res.ok) {
+        setObsMsg({
+          type: 'ok',
+          text: `Email ${targetEmail} berhasil ditambahkan ke daftar undangan Observer. Ketika ${obsLecturerName} klik "Masuk dengan Google" memakai email tersebut, akses Observer langsung aktif otomatis tanpa perlu memasukkan kode kelas.`,
+        });
+        setObsInviteEmail('');
+      } else {
+        setObsMsg({
+          type: 'err',
+          text: res.error || 'Gagal menambahkan undangan email dosen.',
+        });
+      }
+    } finally {
+      setInvitingByEmail(false);
+    }
+  };
+
+  const handleDeleteEmailInvite = async (inviteId: string, email: string) => {
+    setObsMsg(null);
+    setDeletingEmailInviteId(inviteId);
+    try {
+      const res = await removeObserverEmailInvite(inviteId);
+      if (res.ok) {
+        setObsMsg({
+          type: 'ok',
+          text: `Undangan email untuk "${email}" telah dihapus.`,
+        });
+      } else {
+        setObsMsg({
+          type: 'err',
+          text: res.error || 'Gagal menghapus undangan email.',
+        });
+      }
+    } finally {
+      setDeletingEmailInviteId(null);
+    }
+  };
+
+  const handleSaveObserverNoteReply = async (
+    noteId: string,
+    defaultStatus: ObserverNoteStatus,
+    defaultReply: string
+  ) => {
+    if (!activeClassroom) return;
+    const draft = obsReplyDrafts[noteId] || {
+      status: defaultStatus,
+      teacherReply: defaultReply,
+    };
+    setSavingObsNoteId(noteId);
+    try {
+      await replyToObserverNote(activeClassroom.classCode, noteId, draft);
+    } finally {
+      setSavingObsNoteId(null);
+    }
   };
 
   const handleCreateClass = async (e: React.FormEvent) => {
@@ -253,38 +431,50 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     doc.setTextColor(15, 23, 42);
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(203, 213, 225);
-    doc.roundedRect(14, 36, pageWidth - 28, 24, 2, 2, 'FD');
+    doc.roundedRect(14, 36, pageWidth - 28, 30, 2, 2, 'FD');
 
     doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
-    doc.text('Kelas:', 18, 43);
-    doc.text('Kode Kelas:', 18, 49.5);
-    doc.text('Madrasah:', 18, 56);
+    doc.text('Kelas:', 18, 42.5);
+    doc.text('Kode Kelas:', 18, 49);
+    doc.text('Madrasah:', 18, 55.5);
+    doc.text('Mata Kuliah:', 18, 62);
 
     doc.setFont('helvetica', 'normal');
-    doc.text(activeClassroom?.className || 'Kelas Bahasa Arab MA XII', 42, 43);
-    doc.text(activeClassCode || '-', 42, 49.5);
+    doc.text(activeClassroom?.className || 'Kelas Bahasa Arab MA XII', 42, 42.5);
+    doc.text(activeClassCode || '-', 42, 49);
     doc.text(
       activeClassroom?.schoolName || userProfile?.schoolName || 'Madrasah Aliyah',
       42,
-      56
+      55.5
+    );
+    doc.text(
+      activeClassroom?.courseName || 'Pembelajaran Bahasa Arab Berbasis Online',
+      42,
+      62
     );
 
     const rightColLabelX = pageWidth / 2 + 4;
     const rightColValX = pageWidth / 2 + 34;
     doc.setFont('helvetica', 'bold');
-    doc.text('Guru Pengampu:', rightColLabelX, 43);
-    doc.text('Alokasi Waktu:', rightColLabelX, 49.5);
-    doc.text('Tanggal Laporan:', rightColLabelX, 56);
+    doc.text('Guru Pengampu:', rightColLabelX, 42.5);
+    doc.text('Alokasi Waktu:', rightColLabelX, 49);
+    doc.text('Tanggal Laporan:', rightColLabelX, 55.5);
+    doc.text('Dosen Pengampu:', rightColLabelX, 62);
 
     doc.setFont('helvetica', 'normal');
     doc.text(
       userProfile?.displayName || activeClassroom?.teacherName || 'Guru Bahasa Arab',
       rightColValX,
-      43
+      42.5
     );
-    doc.text(meeting.duration, rightColValX, 49.5);
-    doc.text(todayStr, rightColValX, 56);
+    doc.text(meeting.duration, rightColValX, 49);
+    doc.text(todayStr, rightColValX, 55.5);
+    doc.text(
+      activeClassroom?.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.',
+      rightColValX,
+      62
+    );
 
     // Per-Meeting Summary Metrics
     const totalStudents = classMembers.length;
@@ -305,7 +495,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     doc.text(
       `Ringkasan Pertemuan ${meeting.meetingNumber}:   Total Murid: ${totalStudents}   |   Hadir: ${attendedCount}/${totalStudents} (${attPct}%)   |   Rata-Rata Nilai: ${avgMeetingScore}/100   |   Tuntas: ${completedCount}/${totalStudents}`,
       14,
-      68
+      74
     );
 
     // Table Rows
@@ -347,7 +537,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           ];
 
     autoTable(doc, {
-      startY: 73,
+      startY: 79,
       head: [
         [
           'No',
@@ -464,38 +654,50 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     doc.setTextColor(15, 23, 42);
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(203, 213, 225);
-    doc.roundedRect(14, 35, pageWidth - 28, 22, 2, 2, 'FD');
+    doc.roundedRect(14, 35, pageWidth - 28, 28, 2, 2, 'FD');
 
     doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
-    doc.text('Kelas:', 18, 42);
-    doc.text('Kode Kelas:', 18, 48);
-    doc.text('Madrasah:', 18, 54);
+    doc.text('Kelas:', 18, 41.5);
+    doc.text('Kode Kelas:', 18, 47.5);
+    doc.text('Madrasah:', 18, 53.5);
+    doc.text('Mata Kuliah:', 18, 59.5);
 
     doc.setFont('helvetica', 'normal');
-    doc.text(activeClassroom?.className || 'Kelas Bahasa Arab MA XII', 44, 42);
-    doc.text(activeClassCode || '-', 44, 48);
+    doc.text(activeClassroom?.className || 'Kelas Bahasa Arab MA XII', 44, 41.5);
+    doc.text(activeClassCode || '-', 44, 47.5);
     doc.text(
       activeClassroom?.schoolName || userProfile?.schoolName || 'Madrasah Aliyah',
       44,
-      54
+      53.5
+    );
+    doc.text(
+      activeClassroom?.courseName || 'Pembelajaran Bahasa Arab Berbasis Online',
+      44,
+      59.5
     );
 
     const rightColLabelX = pageWidth / 2 + 12;
     const rightColValX = pageWidth / 2 + 44;
     doc.setFont('helvetica', 'bold');
-    doc.text('Guru Pengampu:', rightColLabelX, 42);
-    doc.text('Cakupan Laporan:', rightColLabelX, 48);
-    doc.text('Tanggal Laporan:', rightColLabelX, 54);
+    doc.text('Guru Pengampu:', rightColLabelX, 41.5);
+    doc.text('Cakupan Laporan:', rightColLabelX, 47.5);
+    doc.text('Tanggal Laporan:', rightColLabelX, 53.5);
+    doc.text('Dosen Pengampu:', rightColLabelX, 59.5);
 
     doc.setFont('helvetica', 'normal');
     doc.text(
       userProfile?.displayName || activeClassroom?.teacherName || 'Guru Bahasa Arab',
       rightColValX,
-      42
+      41.5
     );
-    doc.text('Pertemuan 1 s.d. Pertemuan 4 (4 Maharah)', rightColValX, 48);
-    doc.text(todayStr, rightColValX, 54);
+    doc.text('Pertemuan 1 s.d. Pertemuan 4 (4 Maharah)', rightColValX, 47.5);
+    doc.text(todayStr, rightColValX, 53.5);
+    doc.text(
+      activeClassroom?.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.',
+      rightColValX,
+      59.5
+    );
 
     // Overall Class Summary
     const keys: PertemuanId[] = ['p1', 'p2', 'p3', 'p4'];
@@ -510,7 +712,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     doc.text(
       `Ringkasan Kelas (P1–P4):   Total Murid: ${totalStudents}   |   Kehadiran Keseluruhan: ${classStats.attendancePct}%   |   Rata-Rata Nilai Kelas: ${classStats.avgScore}/100   |   Tuntas Penuh (4/4): ${fullyCompletedCount}/${totalStudents}`,
       14,
-      64
+      70
     );
 
     const getPredikat = (score: number | null | undefined) => {
@@ -569,7 +771,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           ];
 
     autoTable(doc, {
-      startY: 68,
+      startY: 74,
       head: [
         [
           'No',
@@ -988,6 +1190,324 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
             )}
           </div>
         </div>
+
+        {/* Panel Akses Dosen Pengampu / Observer (Read-Only) */}
+        {activeClassroom && (
+          <div className="pt-5 border-t border-slate-100 space-y-4 print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-emerald-700" />
+                  <span>Akses Observer / Dosen Pengampu Mata Kuliah</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Undang dosen pengampu untuk memantau kelas <strong>{activeClassroom.className}</strong> dalam mode hanya-lihat (Read-Only) dan memberi catatan supervisi.
+                </p>
+              </div>
+              <span
+                className={`self-start px-3 py-1 rounded-xl border text-xs font-bold ${
+                  activeClassroom.observerEnabled
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-slate-100 border-slate-200 text-slate-600'
+                }`}
+              >
+                {activeClassroom.observerEnabled ? 'Akses Observer Aktif' : 'Belum Diaktifkan'}
+              </span>
+            </div>
+
+            {(obsMsg || observerNotice) && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-medium flex items-start gap-2 ${
+                  obsMsg?.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{obsMsg?.text || observerNotice}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-7 p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nama Mata Kuliah
+                    </label>
+                    <input
+                      type="text"
+                      value={obsCourseName}
+                      onChange={(e) => setObsCourseName(e.target.value)}
+                      maxLength={120}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Dosen Pengampu / Observer
+                    </label>
+                    <input
+                      type="text"
+                      value={obsLecturerName}
+                      onChange={(e) => setObsLecturerName(e.target.value)}
+                      maxLength={120}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-5">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      PIN Pengamat (4–12 Karakter)
+                    </label>
+                    <input
+                      type="text"
+                      value={obsPin}
+                      onChange={(e) =>
+                        setObsPin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+                      }
+                      maxLength={12}
+                      placeholder="FERY26"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-xs uppercase text-slate-900 focus:border-emerald-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-7 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={savingObs}
+                      onClick={() => handleSaveObserverConfig(true)}
+                      className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {savingObs ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Check className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {activeClassroom.observerEnabled
+                          ? 'Simpan Pengaturan Observer'
+                          : 'Aktifkan Akses Observer'}
+                      </span>
+                    </button>
+
+                    {activeClassroom.observerEnabled && (
+                      <button
+                        type="button"
+                        disabled={savingObs}
+                        onClick={() => handleSaveObserverConfig(false)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        Nonaktifkan
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Tambahkan / Undang Langsung via Email Dosen */}
+                <div className="p-3.5 rounded-xl bg-white border border-emerald-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <MailPlus className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Tambahkan / Undang Langsung via Email Dosen</span>
+                    </label>
+                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                      Otomatis Aktif Saat Login Google
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      value={obsInviteEmail}
+                      onChange={(e) => setObsInviteEmail(e.target.value)}
+                      placeholder="mohferyfauzi.fs@um.ac.id"
+                      maxLength={200}
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={invitingByEmail || !obsInviteEmail.trim()}
+                      onClick={handleInviteObserverByEmail}
+                      className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      {invitingByEmail ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <MailPlus className="w-3.5 h-3.5" />
+                      )}
+                      <span>Tambahkan Email Dosen</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Setelah email dosen ditambahkan, cukup arahkan beliau klik{' '}
+                    <strong>Masuk dengan Google</strong> memakai email tersebut (misalnya{' '}
+                    <span className="font-mono text-slate-700">mohferyfauzi.fs@um.ac.id</span>)—peran{' '}
+                    <strong>Observer</strong> dan kelas ini akan terhubung otomatis.
+                  </p>
+                </div>
+
+                {activeClassroom.observerEnabled && activeClassroom.observerCode && (
+                  <div className="p-3.5 rounded-xl bg-white border border-emerald-200 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-600">
+                        Kode Gabungan Observer:{' '}
+                        <strong className="font-mono text-emerald-900">
+                          {activeClassroom.classCode}-{activeClassroom.observerCode}
+                        </strong>
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/?observer=${activeClassroom.classCode}-${activeClassroom.observerCode}`;
+                            handleCopyText(url, 'copy-obs-link');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedId === 'copy-obs-link' ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Link Tersalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Link2 className="w-3.5 h-3.5" />
+                              <span>Salin Link Undangan Observer</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/?observer=${activeClassroom.classCode}-${activeClassroom.observerCode}`;
+                            const msg = `Assalamu'alaikum warahmatullahi wabarakatuh.\n\nYth. Bapak ${obsLecturerName},\nBerikut kami haturkan akses Pengamat (Observer) pada aplikasi pembelajaran bahasa Arab *Al-Bayan* untuk mata kuliah *${obsCourseName}*:\n\n• Kelas: ${activeClassroom.className}\n• Kode Undangan Observer: ${activeClassroom.classCode}-${activeClassroom.observerCode}\n• Tautan Langsung: ${url}\n\nBapak dapat langsung klik *Masuk dengan Google* menggunakan email ${activeClassEmailInvites[0]?.invitedEmail || 'mohferyfauzi.fs@um.ac.id'} atau masuk via tab *Dosen / Observer* untuk memantau progres murid dan memberikan catatan observasi secara langsung. Terima kasih.`;
+                            handleCopyText(msg, 'copy-obs-wa');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedId === 'copy-obs-wa' ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Pesan WA Tersalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Salin Pesan Undangan Dosen</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Undangan Email Aktif ({activeClassEmailInvites.length})
+                  </p>
+                  {activeClassEmailInvites.length === 0 ? (
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Belum ada email dosen yang didaftarkan. Tambahkan email dosen di panel kiri agar akses observer otomatis aktif saat beliau login Google.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {activeClassEmailInvites.map((inv) => {
+                        const inviteLink = `${window.location.origin}/?observer=${inv.classCode}-${inv.inviteCode}`;
+                        const mailSubject = encodeURIComponent(
+                          `Undangan Observer Al-Bayan — ${inv.courseName} (${inv.className})`
+                        );
+                        const mailBody = encodeURIComponent(
+                          `Assalamu'alaikum warahmatullahi wabarakatuh.\n\nYth. ${inv.lecturerName},\nAnda telah ditambahkan sebagai Observer (Mode Hanya-Lihat) untuk memantau pembelajaran bahasa Arab pada kelas "${inv.className}" (${inv.courseName}).\n\nSilakan buka tautan berikut lalu klik "Masuk dengan Google" menggunakan email ${inv.invitedEmail}:\n${inviteLink}\n\n(Kode cadangan jika diminta: ${inv.classCode}-${inv.inviteCode})\n\nTerima kasih.`
+                        );
+                        return (
+                          <div
+                            key={inv.inviteId}
+                            className="p-3 rounded-xl bg-white border border-sky-200 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-xs text-slate-900 truncate flex items-center gap-1.5">
+                                <Mail className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+                                <span className="truncate">{inv.invitedEmail}</span>
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                {inv.lecturerName} • PIN {inv.inviteCode}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <a
+                                href={`mailto:${inv.invitedEmail}?subject=${mailSubject}&body=${mailBody}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold"
+                                title="Buka aplikasi email untuk mengirim undangan"
+                              >
+                                <Mail className="w-3 h-3" />
+                                <span>Kirim Email</span>
+                              </a>
+                              <button
+                                type="button"
+                                disabled={deletingEmailInviteId === inv.inviteId}
+                                onClick={() => handleDeleteEmailInvite(inv.inviteId, inv.invitedEmail)}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                title="Hapus undangan email"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-200 space-y-2">
+                  <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Observer Sudah Terhubung ({classObservers.length})
+                  </p>
+                  {classObservers.length === 0 ? (
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Belum ada dosen observer yang bergabung. Setelah {obsLecturerName} masuk, nama beliau akan muncul di sini.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {classObservers.map((obs) => (
+                        <div
+                          key={obs.observerUid}
+                          className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-xs text-slate-900 truncate">
+                              {obs.displayName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {obs.lecturerTitle || 'Dosen Pengampu / Observer'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={revokingObsUid === obs.observerUid}
+                            onClick={() => handleRevokeObserver(obs.observerUid, obs.displayName)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer shrink-0 disabled:opacity-50"
+                          >
+                            <UserX className="w-3 h-3" />
+                            <span>
+                              {revokingObsUid === obs.observerUid ? 'Mencabut...' : 'Cabut Akses'}
+                            </span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ==================== 2. PANDUAN MENGAJAR 4 PERTEMUAN & PRESENTASI ==================== */}
@@ -1394,6 +1914,139 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           onClearPreselectedStudent={() => setPreselectedFeedbackStudentUid('')}
         />
       </section>
+
+      {/* ==================== 4B. CATATAN OBSERVASI DOSEN PENGAMPU ==================== */}
+      {activeClassroom && (
+        <section className="bg-white rounded-3xl p-6 sm:p-7 border border-emerald-200/80 shadow-xs space-y-4 print:hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <Eye className="w-5 h-5 text-emerald-700" />
+                <span>
+                  Catatan Observasi Dosen Pengampu ({observerNotes.length})
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tinjau catatan supervisi dari {activeClassroom.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.'} untuk kelas {activeClassroom.classCode} dan kirimkan tindak lanjut Anda.
+              </p>
+            </div>
+          </div>
+
+          {observerNotes.length === 0 ? (
+            <div className="p-6 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+              Belum ada catatan observasi dari dosen pengampu pada kelas {activeClassroom.classCode}.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {observerNotes.map((item) => {
+                const draft = obsReplyDrafts[item.noteId] || {
+                  status: item.status,
+                  teacherReply: item.teacherReply || '',
+                };
+                return (
+                  <div
+                    key={item.noteId}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-extrabold text-emerald-950">{item.authorName}</span>
+                        <span className="inline-flex items-center gap-0.5 text-amber-500">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3.5 h-3.5 ${
+                                s <= item.rating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                              }`}
+                            />
+                          ))}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
+                          {item.aspect}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px]">
+                          {item.meetingId.toUpperCase()}
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${
+                          item.status === 'ditindaklanjuti'
+                            ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                            : item.status === 'dibaca'
+                              ? 'bg-sky-50 text-sky-900 border-sky-200'
+                              : 'bg-amber-50 text-amber-900 border-amber-200'
+                        }`}
+                      >
+                        {item.status === 'ditindaklanjuti'
+                          ? 'Ditindaklanjuti'
+                          : item.status === 'dibaca'
+                            ? 'Sudah Dibaca'
+                            : 'Catatan Baru'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <p className="font-bold text-xs sm:text-sm text-slate-900">{item.title}</p>
+                      <p className="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+                        {item.note}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200/80 flex flex-col sm:flex-row gap-2">
+                      <select
+                        aria-label="Status catatan observasi"
+                        value={draft.status}
+                        onChange={(e) =>
+                          setObsReplyDrafts((prev) => ({
+                            ...prev,
+                            [item.noteId]: {
+                              ...draft,
+                              status: e.target.value as ObserverNoteStatus,
+                            },
+                          }))
+                        }
+                        className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-emerald-600 focus:outline-none"
+                      >
+                        <option value="baru">Catatan Baru</option>
+                        <option value="dibaca">Sudah Dibaca</option>
+                        <option value="ditindaklanjuti">Ditindaklanjuti</option>
+                      </select>
+
+                      <input
+                        type="text"
+                        maxLength={1500}
+                        value={draft.teacherReply}
+                        onChange={(e) =>
+                          setObsReplyDrafts((prev) => ({
+                            ...prev,
+                            [item.noteId]: {
+                              ...draft,
+                              teacherReply: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Tulis tanggapan atau rencana tindak lanjut untuk dosen pengampu..."
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                      />
+
+                      <button
+                        type="button"
+                        disabled={savingObsNoteId === item.noteId}
+                        onClick={() =>
+                          handleSaveObserverNoteReply(item.noteId, item.status, item.teacherReply || '')
+                        }
+                        className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        {savingObsNoteId === item.noteId ? 'Menyimpan...' : 'Simpan'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* ==================== 5. SILABUS & ATP 4 MAHARAH ==================== */}
       <div>

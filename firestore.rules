@@ -44,12 +44,13 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'xp', 'streak', 'level', 'createdAt']) &&
         data.keys().hasOnly([
           'uid', 'email', 'displayName', 'photoURL', 'role', 'kelas', 'schoolName',
-          'joinedClassCode', 'activeClassCode', 'xp', 'streak', 'level', 'updatedAt', 'createdAt'
+          'joinedClassCode', 'activeClassCode', 'observedClassCodes', 'activeObservedClassCode',
+          'xp', 'streak', 'level', 'updatedAt', 'createdAt'
         ]) &&
         data.uid is string && data.uid == userId &&
         data.email is string && data.email.size() <= 200 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
-        data.role in ['siswa', 'guru'] &&
+        data.role in ['siswa', 'guru', 'observer'] &&
         data.xp is number && data.xp >= 0 && data.xp <= 1000000 &&
         data.streak is number && data.streak >= 0 && data.streak <= 10000 &&
         data.level is string && data.level.size() >= 1 && data.level.size() <= 50 &&
@@ -59,7 +60,9 @@ service cloud.firestore {
         isOptString(data, 'schoolName', 120) &&
         isOptString(data, 'updatedAt', 64) &&
         (!('joinedClassCode' in data) || (data.joinedClassCode is string && data.joinedClassCode.size() <= 10 && data.joinedClassCode.matches('^[A-Z0-9]*$'))) &&
-        (!('activeClassCode' in data) || (data.activeClassCode is string && data.activeClassCode.size() <= 10 && data.activeClassCode.matches('^[A-Z0-9]*$')));
+        (!('activeClassCode' in data) || (data.activeClassCode is string && data.activeClassCode.size() <= 10 && data.activeClassCode.matches('^[A-Z0-9]*$'))) &&
+        (!('observedClassCodes' in data) || (data.observedClassCodes is list && data.observedClassCodes.size() <= 10 && (data.observedClassCodes.size() == 0 || data.observedClassCodes[0] is string))) &&
+        (!('activeObservedClassCode' in data) || (data.activeObservedClassCode is string && data.activeObservedClassCode.size() <= 10 && data.activeObservedClassCode.matches('^[A-Z0-9]*$')));
     }
 
     function isValidProgress(data, userId, lessonId) {
@@ -114,12 +117,19 @@ service cloud.firestore {
 
     function isValidClassroom(data, classCode) {
       return data.keys().hasAll(['classCode', 'className', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['classCode', 'className', 'schoolName', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'classCode', 'className', 'schoolName', 'teacherUid', 'teacherName',
+          'courseName', 'lecturerName', 'observerCode', 'observerEnabled', 'createdAt', 'updatedAt'
+        ]) &&
         data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
         data.className is string && data.className.size() >= 2 && data.className.size() <= 80 &&
         isOptString(data, 'schoolName', 120) &&
         isValidId(data.teacherUid) &&
         data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80 &&
+        isOptString(data, 'courseName', 120) &&
+        isOptString(data, 'lecturerName', 120) &&
+        (!('observerCode' in data) || (data.observerCode is string && data.observerCode.size() <= 12 && data.observerCode.matches('^[A-Z0-9]*$'))) &&
+        (!('observerEnabled' in data) || data.observerEnabled is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -180,6 +190,88 @@ service cloud.firestore {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'guru';
+    }
+
+    function isGuruOrObserverUser() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['guru', 'observer'];
+    }
+
+    function isClassObserver(classCode) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/classes/$(classCode)/observers/$(request.auth.uid));
+    }
+
+    function isValidClassObserver(data, classCode, observerUid) {
+      return data.keys().hasAll([
+          'observerUid', 'teacherUid', 'classCode', 'displayName',
+          'lecturerTitle', 'inviteCode', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'observerUid', 'teacherUid', 'classCode', 'displayName',
+          'lecturerTitle', 'inviteCode', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.observerUid is string && data.observerUid == observerUid && isValidId(data.observerUid) &&
+        isValidId(data.teacherUid) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.lecturerTitle is string && data.lecturerTitle.size() >= 1 && data.lecturerTitle.size() <= 120 &&
+        data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 12 &&
+        data.inviteCode.matches('^[A-Z0-9]+$') &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidObserverNote(data, classCode, noteId) {
+      return data.keys().hasAll([
+          'noteId', 'classCode', 'teacherUid', 'authorUid', 'authorName',
+          'aspect', 'meetingId', 'title', 'note', 'rating', 'status', 'teacherReply',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'noteId', 'classCode', 'teacherUid', 'authorUid', 'authorName',
+          'aspect', 'meetingId', 'title', 'note', 'rating', 'status', 'teacherReply',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.noteId is string && data.noteId == noteId && isValidId(data.noteId) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        isValidId(data.teacherUid) &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.aspect in ['pembelajaran', 'media_teknologi', 'materi_arab', 'evaluasi', 'umum'] &&
+        data.meetingId in ['general', 'p1', 'p2', 'p3', 'p4'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.note is string && data.note.size() >= 5 && data.note.size() <= 1500 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.status in ['baru', 'dibaca', 'ditindaklanjuti'] &&
+        data.teacherReply is string && data.teacherReply.size() <= 1500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidObserverEmailInvite(data, inviteId) {
+      return data.keys().hasAll([
+          'inviteId', 'classCode', 'className', 'teacherUid', 'teacherName',
+          'courseName', 'lecturerName', 'invitedEmail', 'inviteCode', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'inviteId', 'classCode', 'className', 'teacherUid', 'teacherName',
+          'courseName', 'lecturerName', 'invitedEmail', 'inviteCode', 'createdAt', 'updatedAt'
+        ]) &&
+        data.inviteId is string && data.inviteId == inviteId && isValidId(data.inviteId) &&
+        data.classCode is string && isValidClassCode(data.classCode) &&
+        data.className is string && data.className.size() >= 2 && data.className.size() <= 80 &&
+        isValidId(data.teacherUid) &&
+        data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80 &&
+        data.courseName is string && data.courseName.size() >= 1 && data.courseName.size() <= 120 &&
+        data.lecturerName is string && data.lecturerName.size() >= 1 && data.lecturerName.size() <= 120 &&
+        data.invitedEmail is string && data.invitedEmail.size() >= 5 && data.invitedEmail.size() <= 200 &&
+        data.invitedEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 12 &&
+        data.inviteCode.matches('^[A-Z0-9]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     function isValidFeedback(data, feedbackId) {
@@ -278,18 +370,21 @@ service cloud.firestore {
         incoming().classCode == existing().classCode &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['className', 'schoolName', 'teacherName', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'className', 'schoolName', 'teacherName',
+          'courseName', 'lecturerName', 'observerCode', 'observerEnabled', 'updatedAt'
+        ]);
 
       allow delete: if isSignedIn() && isValidClassCode(classCode) && existing().teacherUid == request.auth.uid;
 
       match /members/{studentUid} {
-        // Teacher owns the class or student owns their own record
+        // Teacher owns the class, student owns their own record, or authorized observer has read-only access
         allow get: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
-          (request.auth.uid == studentUid || existing().teacherUid == request.auth.uid);
+          (request.auth.uid == studentUid || existing().teacherUid == request.auth.uid || isClassObserver(classCode));
 
-        // Secure list query without get()/exists() cost explosion
+        // Secure list query scoped to owning teacher, student, or authorized class observer
         allow list: if isSignedIn() &&
-          (existing().teacherUid == request.auth.uid || existing().studentUid == request.auth.uid);
+          (existing().teacherUid == request.auth.uid || existing().studentUid == request.auth.uid || isClassObserver(classCode));
 
         // Master Gate: parent class must exist and incoming teacherUid must match parent class teacherUid
         allow create: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
@@ -318,6 +413,137 @@ service cloud.firestore {
         allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
           (request.auth.uid == studentUid || existing().teacherUid == request.auth.uid);
       }
+
+      match /observers/{observerUid} {
+        allow get: if isSignedIn() && isValidClassCode(classCode) && isValidId(observerUid) &&
+          (request.auth.uid == observerUid || existing().teacherUid == request.auth.uid || isClassObserver(classCode));
+
+        allow list: if isSignedIn() &&
+          (existing().teacherUid == request.auth.uid || existing().observerUid == request.auth.uid || isClassObserver(classCode));
+
+        allow create: if isSignedIn() && isValidClassCode(classCode) && isValidId(observerUid) &&
+          isValidClassObserver(incoming(), classCode, observerUid) &&
+          request.auth.uid == observerUid &&
+          isGuruOrObserverUser() &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/classes/$(classCode)) &&
+          get(/databases/$(database)/documents/classes/$(classCode)).data.observerEnabled == true &&
+          get(/databases/$(database)/documents/classes/$(classCode)).data.observerCode is string &&
+          get(/databases/$(database)/documents/classes/$(classCode)).data.observerCode.size() >= 4 &&
+          incoming().inviteCode == get(/databases/$(database)/documents/classes/$(classCode)).data.observerCode &&
+          incoming().teacherUid == get(/databases/$(database)/documents/classes/$(classCode)).data.teacherUid;
+
+        allow update: if isSignedIn() && isValidClassCode(classCode) && isValidId(observerUid) &&
+          isValidClassObserver(incoming(), classCode, observerUid) &&
+          request.auth.uid == observerUid &&
+          incoming().observerUid == existing().observerUid &&
+          incoming().teacherUid == existing().teacherUid &&
+          incoming().classCode == existing().classCode &&
+          incoming().inviteCode == existing().inviteCode &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lecturerTitle', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(observerUid) &&
+          (request.auth.uid == observerUid || existing().teacherUid == request.auth.uid);
+      }
+
+      match /observer_notes/{noteId} {
+        allow get: if isSignedIn() && isValidClassCode(classCode) && isValidId(noteId) &&
+          (existing().teacherUid == request.auth.uid || existing().authorUid == request.auth.uid || isClassObserver(classCode));
+
+        allow list: if isSignedIn() &&
+          (existing().teacherUid == request.auth.uid || existing().authorUid == request.auth.uid || isClassObserver(classCode));
+
+        allow create: if isSignedIn() && isValidClassCode(classCode) && isValidId(noteId) &&
+          isValidObserverNote(incoming(), classCode, noteId) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().status == 'baru' &&
+          incoming().teacherReply == '' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/classes/$(classCode)) &&
+          isClassObserver(classCode) &&
+          incoming().teacherUid == get(/databases/$(database)/documents/classes/$(classCode)).data.teacherUid;
+
+        allow update: if isSignedIn() && isValidClassCode(classCode) && isValidId(noteId) &&
+          isValidObserverNote(incoming(), classCode, noteId) &&
+          incoming().noteId == existing().noteId &&
+          incoming().classCode == existing().classCode &&
+          incoming().teacherUid == existing().teacherUid &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              existing().authorUid == request.auth.uid &&
+              isClassObserver(classCode) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['aspect', 'meetingId', 'title', 'note', 'rating', 'updatedAt'])
+            ) ||
+            (
+              existing().teacherUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'teacherReply', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(noteId) &&
+          ((existing().authorUid == request.auth.uid && isClassObserver(classCode)) || existing().teacherUid == request.auth.uid);
+      }
+    }
+
+    // ==================== OBSERVER EMAIL INVITATIONS ====================
+    match /observer_email_invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (
+        existing().teacherUid == request.auth.uid ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == existing().invitedEmail
+        )
+      );
+
+      allow list: if isSignedIn() && (
+        existing().teacherUid == request.auth.uid ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == existing().invitedEmail
+        )
+      );
+
+      allow create: if isSignedIn() && isValidId(inviteId) &&
+        isValidObserverEmailInvite(incoming(), inviteId) &&
+        incoming().teacherUid == request.auth.uid &&
+        isGuruUser() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classCode)) &&
+        get(/databases/$(database)/documents/classes/$(incoming().classCode)).data.teacherUid == request.auth.uid &&
+        get(/databases/$(database)/documents/classes/$(incoming().classCode)).data.observerEnabled == true &&
+        incoming().inviteCode == get(/databases/$(database)/documents/classes/$(incoming().classCode)).data.observerCode;
+
+      allow update: if isSignedIn() && isValidId(inviteId) &&
+        isValidObserverEmailInvite(incoming(), inviteId) &&
+        existing().teacherUid == request.auth.uid &&
+        incoming().inviteId == existing().inviteId &&
+        incoming().classCode == existing().classCode &&
+        incoming().teacherUid == existing().teacherUid &&
+        incoming().invitedEmail == existing().invitedEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'className', 'teacherName', 'courseName', 'lecturerName', 'inviteCode', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(inviteId) && (
+        existing().teacherUid == request.auth.uid ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == existing().invitedEmail
+        )
+      );
     }
 
     // ==================== STUDENT FEEDBACK & WEB IMPROVEMENT ====================
@@ -326,14 +552,14 @@ service cloud.firestore {
         (
           existing().studentUid == request.auth.uid ||
           (existing().teacherUid != '' && existing().teacherUid == request.auth.uid) ||
-          (existing().direction == 'student_to_teacher' && isGuruUser())
+          (existing().direction == 'student_to_teacher' && isGuruOrObserverUser())
         );
 
       allow list: if isSignedIn() &&
         (
           existing().studentUid == request.auth.uid ||
           (existing().teacherUid != '' && existing().teacherUid == request.auth.uid) ||
-          (existing().direction == 'student_to_teacher' && isGuruUser())
+          (existing().direction == 'student_to_teacher' && isGuruOrObserverUser())
         );
 
       allow create: if isSignedIn() && isValidId(feedbackId) &&

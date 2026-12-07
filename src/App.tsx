@@ -23,6 +23,7 @@ import { MeetingsView } from './components/MeetingsView';
 import { PresentationModal } from './components/PresentationModal';
 import { ProfileModal } from './components/ProfileModal';
 import { StudentFeedbackView } from './components/StudentFeedbackView';
+import { ObserverPortalView } from './components/ObserverPortalView';
 import { MEETINGS_CURRICULUM } from './data/meetingsData';
 import { PertemuanId } from './types';
 import {
@@ -78,9 +79,11 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   }
 }
 
-const getModuleLabel = (tab: string, isGuru: boolean): string => {
-  if (tab === 'dashboard') return isGuru ? 'Materi & Media Mengajar' : 'Beranda Belajar';
-  if (tab === 'meetings') return isGuru ? 'Ruang Mengajar 4 Pertemuan' : 'Ruang Belajar 4 Pertemuan';
+const getModuleLabel = (tab: string, roleMode: 'guru' | 'observer' | 'siswa'): string => {
+  const isTeachingView = roleMode === 'guru' || roleMode === 'observer';
+  if (tab === 'dashboard') return isTeachingView ? 'Materi & Media Mengajar' : 'Beranda Belajar';
+  if (tab === 'meetings')
+    return isTeachingView ? 'Ruang Mengajar 4 Pertemuan' : 'Ruang Belajar 4 Pertemuan';
   const labels: Record<string, string> = {
     games: 'Game Seru (XP)',
     videos: 'Video Animasi Cerita',
@@ -89,11 +92,12 @@ const getModuleLabel = (tab: string, isGuru: boolean): string => {
     qiraah: "Maharah Qira'ah & Peta Manasik",
     qawaid: "Maharah Kitabah & Anwa'ul Khabar",
     irab: "Bedah Kalimat & I'rab AI",
-    quiz: isGuru ? 'Bank Soal & Simulasi Kuis' : 'Ujian & Kuis Evaluasi',
+    quiz: isTeachingView ? 'Bank Soal & Simulasi Kuis' : 'Ujian & Kuis Evaluasi',
     tutor: 'Tutor Ustadz Al-Bayan AI',
     saved: 'Kamus Pribadi Saya',
     feedback: 'Saran & Kritik Web',
     teacher: 'Dashboard Guru & Rekap Kelas',
+    observer: 'Portal Observer Dosen Pengampu',
   };
   return labels[tab] || 'Modul Belajar';
 };
@@ -101,6 +105,13 @@ const getModuleLabel = (tab: string, isGuru: boolean): string => {
 const MainAppContent: React.FC = () => {
   const { currentUser, userProfile, loading, isStudentPreview } = useAuth();
   const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
+  const isObserver = userProfile?.role === 'observer' && !isStudentPreview;
+  const effectiveRoleMode: 'guru' | 'observer' | 'siswa' = isGuru
+    ? 'guru'
+    : isObserver
+      ? 'observer'
+      : 'siswa';
+
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [activeMeetingId, setActiveMeetingId] = useState<PertemuanId>('p1');
   const [presentationState, setPresentationState] = useState<{
@@ -109,32 +120,41 @@ const MainAppContent: React.FC = () => {
   } | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [manualTourRequested, setManualTourRequested] = useState<boolean>(false);
-  const lastEffectiveGuruRef = useRef<boolean | undefined>(undefined);
+  const lastEffectiveRoleRef = useRef<'guru' | 'observer' | 'siswa' | undefined>(undefined);
   const activeTourRef = useRef<Tour | null>(null);
 
-  // Sync default landing workspace whenever user logs in or teacher toggles Student Preview
+  // Sync default landing workspace whenever user logs in or toggles Student Preview
   useEffect(() => {
     if (!currentUser || !userProfile?.role) {
-      lastEffectiveGuruRef.current = undefined;
+      lastEffectiveRoleRef.current = undefined;
       setActiveTab('dashboard');
       return;
     }
 
-    if (lastEffectiveGuruRef.current !== isGuru) {
-      lastEffectiveGuruRef.current = isGuru;
-      setActiveTab(isGuru ? 'teacher' : 'dashboard');
+    if (lastEffectiveRoleRef.current !== effectiveRoleMode) {
+      lastEffectiveRoleRef.current = effectiveRoleMode;
+      setActiveTab(
+        effectiveRoleMode === 'guru'
+          ? 'teacher'
+          : effectiveRoleMode === 'observer'
+            ? 'observer'
+            : 'dashboard'
+      );
     }
-  }, [currentUser, userProfile?.role, isGuru]);
+  }, [currentUser, userProfile?.role, effectiveRoleMode]);
 
-  const effectiveTab = !isGuru && activeTab === 'teacher' ? 'dashboard' : activeTab;
-  const homeTab = isGuru ? 'teacher' : 'dashboard';
+  const homeTab = isGuru ? 'teacher' : isObserver ? 'observer' : 'dashboard';
+  const effectiveTab =
+    (!isGuru && activeTab === 'teacher') || (!isObserver && activeTab === 'observer')
+      ? homeTab
+      : activeTab;
 
   // Auto-launch intro.js walkthrough on first login for each user & role, or on manual replay
   useEffect(() => {
     if (loading || !currentUser || !userProfile?.role || presentationState) return;
     if (effectiveTab !== homeTab) return;
 
-    const tourRole = isGuru ? 'guru' : 'siswa';
+    const tourRole = effectiveRoleMode;
     const shouldAutoStart = !isStudentPreview && !hasSeenWalkthrough(currentUser.uid, tourRole);
     if (!shouldAutoStart && !manualTourRequested) return;
 
@@ -163,7 +183,7 @@ const MainAppContent: React.FC = () => {
     currentUser,
     userProfile?.role,
     userProfile?.displayName,
-    isGuru,
+    effectiveRoleMode,
     isStudentPreview,
     effectiveTab,
     homeTab,
@@ -235,25 +255,41 @@ const MainAppContent: React.FC = () => {
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-400 text-slate-800 hover:text-sky-900 text-xs font-bold transition-colors cursor-pointer shadow-xs"
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-sky-700" />
-                <span>{isGuru ? 'Kembali ke Dashboard Guru' : 'Kembali ke Menu Beranda'}</span>
+                <span>
+                  {isGuru
+                    ? 'Kembali ke Dashboard Guru'
+                    : isObserver
+                      ? 'Kembali ke Portal Observer'
+                      : 'Kembali ke Menu Beranda'}
+                </span>
               </button>
 
-              {effectiveTab !== 'meetings' && effectiveTab !== 'teacher' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('meetings')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <Calendar className="w-3.5 h-3.5 text-sky-700" />
-                  <span>{isGuru ? 'Kembali ke Ruang Mengajar' : 'Kembali ke Ruang Pertemuan'}</span>
-                </button>
-              )}
+              {effectiveTab !== 'meetings' &&
+                effectiveTab !== 'teacher' &&
+                effectiveTab !== 'observer' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('meetings')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-sky-700" />
+                    <span>
+                      {isGuru || isObserver
+                        ? 'Kembali ke Ruang Mengajar'
+                        : 'Kembali ke Ruang Pertemuan'}
+                    </span>
+                  </button>
+                )}
             </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-              <span>{isGuru ? 'Dashboard Guru' : 'Beranda'}</span>
+              <span>
+                {isGuru ? 'Dashboard Guru' : isObserver ? 'Portal Observer' : 'Beranda'}
+              </span>
               <span aria-hidden="true">/</span>
-              <span className="font-bold text-slate-900">{getModuleLabel(effectiveTab, isGuru)}</span>
+              <span className="font-bold text-slate-900">
+                {getModuleLabel(effectiveTab, effectiveRoleMode)}
+              </span>
             </div>
           </div>
         )}
@@ -288,6 +324,13 @@ const MainAppContent: React.FC = () => {
         )}
         {effectiveTab === 'teacher' && isGuru && (
           <TeacherPortalView
+            onOpenMeeting={handleOpenMeeting}
+            onOpenPresentation={handleOpenPresentation}
+            onOpenProfile={() => setProfileModalOpen(true)}
+          />
+        )}
+        {effectiveTab === 'observer' && isObserver && (
+          <ObserverPortalView
             onOpenMeeting={handleOpenMeeting}
             onOpenPresentation={handleOpenPresentation}
             onOpenProfile={() => setProfileModalOpen(true)}

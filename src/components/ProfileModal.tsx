@@ -18,6 +18,7 @@ interface ProfileModalProps {
 export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
   const { userProfile, updateUserProfile } = useAuth();
   const isGuru = userProfile?.role === 'guru';
+  const isObserver = userProfile?.role === 'observer';
 
   const [displayName, setDisplayName] = useState<string>(userProfile?.displayName || '');
   const [schoolName, setSchoolName] = useState<string>(userProfile?.schoolName || '');
@@ -47,7 +48,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
           type: 'ok',
           text: isGuru
             ? 'Nama profil guru & nama pengampu kelas berhasil diperbarui.'
-            : 'Nama profil berhasil diperbarui dan disinkronkan.',
+            : isObserver
+              ? 'Nama profil Dosen Pengampu / Observer berhasil diperbarui.'
+              : 'Nama profil berhasil diperbarui dan disinkronkan.',
         });
         window.setTimeout(() => {
           onClose();
@@ -80,7 +83,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
             </div>
             <div>
               <h2 id="profile-modal-title" className="font-display font-extrabold text-base">
-                Ubah Profil {isGuru ? 'Guru' : 'Siswa'}
+                Ubah Profil {isGuru ? 'Guru' : isObserver ? 'Dosen / Observer' : 'Siswa'}
               </h2>
               <p className="text-xs text-sky-200">
                 Perbarui nama tampilan Anda di Al-Bayan
@@ -111,13 +114,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold shrink-0 ${
                 isGuru
                   ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                  : 'bg-sky-100 text-sky-900 border border-sky-200'
+                  : isObserver
+                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                    : 'bg-sky-100 text-sky-900 border border-sky-200'
               }`}
             >
               {isGuru ? (
                 <>
                   <BookOpenCheck className="w-3.5 h-3.5" />
                   <span>Guru</span>
+                </>
+              ) : isObserver ? (
+                <>
+                  <BookOpenCheck className="w-3.5 h-3.5" />
+                  <span>Observer</span>
                 </>
               ) : (
                 <>
@@ -143,13 +153,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
               maxLength={80}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder={isGuru ? 'Contoh: Ust. Ahmad Fauzi, S.Pd.I' : 'Contoh: Muhammad Khalil'}
+              placeholder={
+                isGuru
+                  ? 'Contoh: Ust. Ahmad Fauzi, S.Pd.I'
+                  : isObserver
+                    ? 'Contoh: Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+                    : 'Contoh: Muhammad Khalil'
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
             />
             <p className="text-[11px] text-slate-500">
               {isGuru
                 ? 'Nama ini tampil di Dashboard Guru, kelas yang Anda buat, dan laporan PDF.'
-                : 'Nama ini tampil di profil belajar Anda dan rekap absensi/nilai guru.'}
+                : isObserver
+                  ? 'Nama ini tampil di Portal Observer dan catatan supervisi dosen pengampu.'
+                  : 'Nama ini tampil di profil belajar Anda dan rekap absensi/nilai guru.'}
             </p>
           </div>
 
@@ -160,7 +178,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
                 className="flex items-center gap-1 text-xs font-bold text-slate-700"
               >
                 <Building2 className="w-3.5 h-3.5 text-slate-500" />
-                <span>Madrasah / Sekolah</span>
+                <span>{isObserver ? 'Program Studi / Instansi' : 'Madrasah / Sekolah'}</span>
               </label>
               <input
                 id="profile-school-name"
@@ -168,7 +186,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
                 maxLength={120}
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
-                placeholder="Madrasah Aliyah"
+                placeholder={isObserver ? 'Pendidikan Bahasa Arab' : 'Madrasah Aliyah'}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
               />
             </div>
@@ -179,7 +197,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
                 className="flex items-center gap-1 text-xs font-bold text-slate-700"
               >
                 <Bookmark className="w-3.5 h-3.5 text-slate-500" />
-                <span>{isGuru ? 'Jabatan / Mapel' : 'Kelas'}</span>
+                <span>{isGuru ? 'Jabatan / Mapel' : isObserver ? 'Mata Kuliah' : 'Kelas'}</span>
               </label>
               <input
                 id="profile-kelas-name"
@@ -187,7 +205,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onClose }) => {
                 maxLength={100}
                 value={kelas}
                 onChange={(e) => setKelas(e.target.value)}
-                placeholder={isGuru ? 'Guru Bahasa Arab MA' : 'XII Agama 1'}
+                placeholder={
+                  isGuru
+                    ? 'Guru Bahasa Arab MA'
+                    : isObserver
+                      ? 'Pembelajaran Bahasa Arab Berbasis Online'
+                      : 'XII Agama 1'
+                }
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
               />
             </div>

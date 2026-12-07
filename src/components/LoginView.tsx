@@ -54,11 +54,21 @@ export const LoginView: React.FC = () => {
     loading,
     selectedLoginRole,
     setSelectedLoginRole,
+    pendingObserverInvite,
   } = useAuth();
 
-  const [activeTabRole, setActiveTabRole] = useState<UserRole>(selectedLoginRole || 'siswa');
+  const [activeTabRole, setActiveTabRole] = useState<UserRole>(
+    pendingObserverInvite ? 'observer' : selectedLoginRole || 'siswa'
+  );
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [activeMaharahIdx, setActiveMaharahIdx] = useState<number>(0);
+
+  React.useEffect(() => {
+    if (pendingObserverInvite) {
+      setActiveTabRole('observer');
+      setSelectedLoginRole('observer');
+    }
+  }, [pendingObserverInvite]);
 
   // Registration & login form state
   const [fullName, setFullName] = useState<string>('');
@@ -633,41 +643,69 @@ export const LoginView: React.FC = () => {
 
           {/* Right Auth Form Card */}
           <div className="lg:col-span-7 bg-[#0d1728] rounded-3xl border border-sky-500/30 shadow-2xl p-6 sm:p-8">
-            {/* Role Selector Tabs (Siswa vs Guru) */}
+            {pendingObserverInvite && (
+              <div className="mb-4 p-3.5 rounded-2xl bg-emerald-950/70 border border-emerald-400/50 text-emerald-100 text-xs space-y-1">
+                <p className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <Eye className="w-4 h-4 shrink-0" />
+                  <span>Undangan Dosen Pengampu / Observer Terdeteksi ({pendingObserverInvite})</span>
+                </p>
+                <p className="text-emerald-100/90 leading-relaxed">
+                  Silakan masuk dengan Akun Google atau Email pada peran <strong>Dosen / Observer</strong> di bawah ini untuk langsung mengamati kelas secara otomatis.
+                </p>
+              </div>
+            )}
+
+            {/* Role Selector Tabs (Siswa vs Guru vs Dosen/Observer) */}
             <div className="mb-5">
               <p className="text-xs font-semibold text-sky-200 mb-2.5 uppercase tracking-wider">
                 Pilih Peran Akun
               </p>
-              <div className="grid grid-cols-2 gap-3 p-1.5 bg-slate-950/70 rounded-2xl border border-sky-900/50">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-1.5 bg-slate-950/70 rounded-2xl border border-sky-900/50">
                 <button
                   type="button"
                   onClick={() => handleRoleSelect('siswa')}
-                  className={`py-3 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+                  className={`py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     activeTabRole === 'siswa'
                       ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg border border-sky-300/40'
                       : 'text-slate-300 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <GraduationCap className={`w-4 h-4 ${activeTabRole === 'siswa' ? 'text-amber-300' : 'text-slate-400'}`} />
+                  <GraduationCap className={`w-4 h-4 shrink-0 ${activeTabRole === 'siswa' ? 'text-amber-300' : 'text-slate-400'}`} />
                   <div className="text-left">
                     <div className="leading-tight">Akses Siswa</div>
-                    <div className="font-arabic text-xs font-normal opacity-90">طَالِبٌ / طَالِبَةٌ</div>
+                    <div className="font-arabic text-[11px] font-normal opacity-90">طَالِبٌ / طَالِبَةٌ</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleRoleSelect('guru')}
-                  className={`py-3 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+                  className={`py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     activeTabRole === 'guru'
                       ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-lg border border-amber-200 font-extrabold'
                       : 'text-slate-300 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <BookOpenCheck className={`w-4 h-4 ${activeTabRole === 'guru' ? 'text-slate-950' : 'text-slate-400'}`} />
+                  <BookOpenCheck className={`w-4 h-4 shrink-0 ${activeTabRole === 'guru' ? 'text-slate-950' : 'text-slate-400'}`} />
                   <div className="text-left">
                     <div className="leading-tight">Akses Guru</div>
-                    <div className="font-arabic text-xs font-normal opacity-90">مُعَلِّمٌ / أُسْتَاذٌ</div>
+                    <div className="font-arabic text-[11px] font-normal opacity-90">مُعَلِّمٌ / أُسْتَاذٌ</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleRoleSelect('observer')}
+                  className={`py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    activeTabRole === 'observer'
+                      ? 'bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 shadow-lg border border-emerald-200 font-extrabold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <Eye className={`w-4 h-4 shrink-0 ${activeTabRole === 'observer' ? 'text-slate-950' : 'text-slate-400'}`} />
+                  <div className="text-left">
+                    <div className="leading-tight">Dosen / Observer</div>
+                    <div className="font-arabic text-[11px] font-normal opacity-90">مُشْرِفٌ / مُرَاقِبٌ</div>
                   </div>
                 </button>
               </div>
@@ -716,14 +754,27 @@ export const LoginView: React.FC = () => {
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Nama Lengkap {activeTabRole === 'siswa' ? 'Siswa' : 'Guru'}</span>
+                      <span>
+                        Nama Lengkap{' '}
+                        {activeTabRole === 'siswa'
+                          ? 'Siswa'
+                          : activeTabRole === 'guru'
+                            ? 'Guru'
+                            : 'Dosen / Observer'}
+                      </span>
                     </label>
                     <input
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder={activeTabRole === 'siswa' ? 'cth: Ahmad Fauzi' : 'cth: Diko Saputra, M.Pd.'}
+                      placeholder={
+                        activeTabRole === 'siswa'
+                          ? 'cth: Ahmad Fauzi'
+                          : activeTabRole === 'guru'
+                            ? 'cth: Diko Saputra, M.Pd.'
+                            : 'cth: Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+                      }
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
                     />
                   </div>
@@ -731,13 +782,21 @@ export const LoginView: React.FC = () => {
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
                       <School className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Asal Madrasah (Opsional)</span>
+                      <span>
+                        {activeTabRole === 'observer'
+                          ? 'Prodi / Instansi (Opsional)'
+                          : 'Asal Madrasah (Opsional)'}
+                      </span>
                     </label>
                     <input
                       type="text"
                       value={schoolName}
                       onChange={(e) => setSchoolName(e.target.value)}
-                      placeholder="cth: MAN 1 Model"
+                      placeholder={
+                        activeTabRole === 'observer'
+                          ? 'cth: Pendidikan Bahasa Arab'
+                          : 'cth: MAN 1 Model'
+                      }
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
                     />
                   </div>
@@ -754,7 +813,13 @@ export const LoginView: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={activeTabRole === 'siswa' ? 'siswa@madrasah.sch.id' : 'guru@madrasah.sch.id'}
+                  placeholder={
+                    activeTabRole === 'siswa'
+                      ? 'siswa@madrasah.sch.id'
+                      : activeTabRole === 'guru'
+                        ? 'guru@madrasah.sch.id'
+                        : 'dosen@kampus.ac.id'
+                  }
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
                 />
               </div>
@@ -811,7 +876,9 @@ export const LoginView: React.FC = () => {
                 className={`w-full py-3.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 shadow-lg ${
                   activeTabRole === 'guru'
                     ? 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-amber-500/20'
-                    : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-900/40'
+                    : activeTabRole === 'observer'
+                      ? 'bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 shadow-emerald-500/20'
+                      : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-900/40'
                 }`}
               >
                 {isBusy ? (
@@ -822,13 +889,28 @@ export const LoginView: React.FC = () => {
                 ) : authMode === 'register' ? (
                   <>
                     <UserPlus className="w-4 h-4" />
-                    <span>Buat Akun {activeTabRole === 'siswa' ? 'Siswa' : 'Guru'} Baru</span>
+                    <span>
+                      Buat Akun{' '}
+                      {activeTabRole === 'siswa'
+                        ? 'Siswa'
+                        : activeTabRole === 'guru'
+                          ? 'Guru'
+                          : 'Dosen / Observer'}{' '}
+                      Baru
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 ) : (
                   <>
                     <LogIn className="w-4 h-4" />
-                    <span>Masuk sebagai {activeTabRole === 'siswa' ? 'Siswa' : 'Guru'}</span>
+                    <span>
+                      Masuk sebagai{' '}
+                      {activeTabRole === 'siswa'
+                        ? 'Siswa'
+                        : activeTabRole === 'guru'
+                          ? 'Guru'
+                          : 'Dosen / Observer'}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -868,7 +950,13 @@ export const LoginView: React.FC = () => {
                 />
               </svg>
               <span>
-                Masuk / Daftar dengan Google ({activeTabRole === 'siswa' ? 'Siswa' : 'Guru'})
+                Masuk / Daftar dengan Google (
+                {activeTabRole === 'siswa'
+                  ? 'Siswa'
+                  : activeTabRole === 'guru'
+                    ? 'Guru'
+                    : 'Dosen / Observer'}
+                )
               </span>
             </button>
           </div>

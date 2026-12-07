@@ -19,6 +19,7 @@ import {
   Inbox,
   Check,
   Star,
+  Eye,
 } from 'lucide-react';
 
 interface StudentFeedbackViewProps {
@@ -141,6 +142,7 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
   } = useAuth();
 
   const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
+  const isObserver = userProfile?.role === 'observer' && !isStudentPreview;
 
   // Student Web Feedback & Critique form state
   const [studentRating, setStudentRating] = useState<number>(5);
@@ -353,16 +355,18 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-400/30">
                 <MessageSquarePlus className="w-3.5 h-3.5" />
                 <span>
-                  {isGuru ? 'Kotak Saran & Kritik Web' : 'Kotak Saran & Kritik Pengembangan Web'}
+                  {isGuru || isObserver
+                    ? 'Kotak Saran & Kritik Web'
+                    : 'Kotak Saran & Kritik Pengembangan Web'}
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-                {isGuru
+                {isGuru || isObserver
                   ? 'Saran & Kritik Siswa untuk Perkembangan Web'
                   : 'Beri Saran & Kritik untuk Web Al-Bayan'}
               </h1>
               <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
-                {isGuru
+                {isGuru || isObserver
                   ? 'Pantau penilaian, kritik membangun, laporan kendala, dan usulan fitur dari siswa untuk pengembangan web pembelajaran Al-Bayan.'
                   : 'Suara Anda membantu kami menyempurnakan web Al-Bayan. Sampaikan saran fitur baru, kritik tampilan, perbaikan materi, atau kendala yang Anda temui.'}
               </p>
@@ -379,7 +383,7 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
       )}
 
       {/* ==================== STUDENT VIEW: WEB FEEDBACK & CRITIQUE ==================== */}
-      {!isGuru ? (
+      {!isGuru && !isObserver ? (
         <div className="space-y-6">
           {/* Primary Section: Submit Website Critique/Suggestion + My Submission History */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -686,7 +690,7 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
           )}
         </div>
       ) : (
-        /* ==================== TEACHER / DEVELOPER VIEW ==================== */
+        /* ==================== TEACHER / OBSERVER VIEW ==================== */
         <div className="space-y-5">
           {/* Sub-tab Switcher: Student Web Feedback Inbox vs Send Note to Student */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -695,28 +699,37 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
                 type="button"
                 onClick={() => setTeacherModeTab('web_inbox')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  teacherModeTab === 'web_inbox'
+                  isObserver || teacherModeTab === 'web_inbox'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Kotak Saran &amp; Kritik Web ({studentSubmittedList.length})
               </button>
-              <button
-                type="button"
-                onClick={() => setTeacherModeTab('send_note')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  teacherModeTab === 'send_note'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Kirim Catatan Belajar ke Siswa
-              </button>
+              {!isObserver && (
+                <button
+                  type="button"
+                  onClick={() => setTeacherModeTab('send_note')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    teacherModeTab === 'send_note'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Kirim Catatan Belajar ke Siswa
+                </button>
+              )}
             </div>
+
+            {isObserver && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">
+                <Eye className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Mode Pengamat (Hanya Lihat)</span>
+              </div>
+            )}
           </div>
 
-          {teacherModeTab === 'web_inbox' ? (
+          {isObserver || teacherModeTab === 'web_inbox' ? (
             <div className="space-y-4">
               {/* 3-Metric Web Feedback Summary */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
@@ -822,65 +835,84 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
                           </div>
 
                           <div className="pt-2 border-t border-slate-200/80 space-y-2">
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <select
-                                aria-label="Status tindak lanjut"
-                                value={draft.status}
-                                onChange={(e) =>
-                                  setReplyDrafts((prev) => ({
-                                    ...prev,
-                                    [item.feedbackId]: {
-                                      ...draft,
-                                      status: e.target.value as FeedbackStatus,
-                                    },
-                                  }))
-                                }
-                                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-sky-600 focus:outline-none"
-                              >
-                                <option value="baru">Baru Masuk</option>
-                                <option value="ditinjau">Sedang Ditinjau</option>
-                                <option value="selesai">Sudah Diperbaiki</option>
-                              </select>
+                            {isObserver ? (
+                              <>
+                                {item.reply && (
+                                  <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+                                    <p className="text-[11px] font-bold text-sky-900">
+                                      Tanggapan {item.repliedBy || 'Guru Pengampu'}:
+                                    </p>
+                                    <p className="text-xs text-sky-950 leading-relaxed">{item.reply}</p>
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                  <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
+                                  <span className="font-semibold text-emerald-700">Hanya Lihat</span>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <select
+                                    aria-label="Status tindak lanjut"
+                                    value={draft.status}
+                                    onChange={(e) =>
+                                      setReplyDrafts((prev) => ({
+                                        ...prev,
+                                        [item.feedbackId]: {
+                                          ...draft,
+                                          status: e.target.value as FeedbackStatus,
+                                        },
+                                      }))
+                                    }
+                                    className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-sky-600 focus:outline-none"
+                                  >
+                                    <option value="baru">Baru Masuk</option>
+                                    <option value="ditinjau">Sedang Ditinjau</option>
+                                    <option value="selesai">Sudah Diperbaiki</option>
+                                  </select>
 
-                              <input
-                                type="text"
-                                maxLength={1500}
-                                value={draft.reply}
-                                onChange={(e) =>
-                                  setReplyDrafts((prev) => ({
-                                    ...prev,
-                                    [item.feedbackId]: {
-                                      ...draft,
-                                      reply: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder="Tulis balasan / tindak lanjut untuk siswa..."
-                                className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
-                              />
+                                  <input
+                                    type="text"
+                                    maxLength={1500}
+                                    value={draft.reply}
+                                    onChange={(e) =>
+                                      setReplyDrafts((prev) => ({
+                                        ...prev,
+                                        [item.feedbackId]: {
+                                          ...draft,
+                                          reply: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="Tulis balasan / tindak lanjut untuk siswa..."
+                                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                                  />
 
-                              <button
-                                type="button"
-                                disabled={savingReplyId === item.feedbackId}
-                                onClick={() => handleSaveReply(item)}
-                                className="px-3.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
-                              >
-                                {savingReplyId === item.feedbackId ? 'Menyimpan...' : 'Simpan'}
-                              </button>
-                            </div>
+                                  <button
+                                    type="button"
+                                    disabled={savingReplyId === item.feedbackId}
+                                    onClick={() => handleSaveReply(item)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+                                  >
+                                    {savingReplyId === item.feedbackId ? 'Menyimpan...' : 'Simpan'}
+                                  </button>
+                                </div>
 
-                            <div className="flex items-center justify-between text-[11px] text-slate-500">
-                              <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
-                              <button
-                                type="button"
-                                disabled={busyActionId === item.feedbackId}
-                                onClick={() => handleDelete(item.feedbackId)}
-                                className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Hapus</span>
-                              </button>
-                            </div>
+                                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                  <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === item.feedbackId}
+                                    onClick={() => handleDelete(item.feedbackId)}
+                                    className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Hapus</span>
+                                  </button>
+                                </div>
+                              </>
+                            )}
                           </div>
                         </div>
                       );

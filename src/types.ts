@@ -1,4 +1,4 @@
-export type UserRole = 'siswa' | 'guru';
+export type UserRole = 'siswa' | 'guru' | 'observer';
 
 export type PertemuanId = 'p1' | 'p2' | 'p3' | 'p4';
 export type MeetingStepId = 's1' | 's2' | 's3' | 's4';
@@ -13,6 +13,8 @@ export interface UserProfile {
   schoolName?: string;
   joinedClassCode?: string;
   activeClassCode?: string;
+  observedClassCodes?: string[];
+  activeObservedClassCode?: string;
   xp: number;
   streak: number;
   level: string;
@@ -37,6 +39,61 @@ export interface ClassroomRecord {
   schoolName?: string;
   teacherUid: string;
   teacherName: string;
+  courseName?: string;
+  lecturerName?: string;
+  observerCode?: string;
+  observerEnabled?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ClassObserverRecord {
+  observerUid: string;
+  teacherUid: string;
+  classCode: string;
+  displayName: string;
+  lecturerTitle: string;
+  inviteCode: string;
+  joinedAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ObserverEmailInviteRecord {
+  inviteId: string;
+  classCode: string;
+  className: string;
+  teacherUid: string;
+  teacherName: string;
+  courseName: string;
+  lecturerName: string;
+  invitedEmail: string;
+  inviteCode: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ObserverNoteAspect =
+  | 'pembelajaran'
+  | 'media_teknologi'
+  | 'materi_arab'
+  | 'evaluasi'
+  | 'umum';
+
+export type ObserverNoteStatus = 'baru' | 'dibaca' | 'ditindaklanjuti';
+
+export interface ObserverNoteRecord {
+  noteId: string;
+  classCode: string;
+  teacherUid: string;
+  authorUid: string;
+  authorName: string;
+  aspect: ObserverNoteAspect;
+  meetingId: FeedbackMeetingScope;
+  title: string;
+  note: string;
+  rating: number;
+  status: ObserverNoteStatus;
+  teacherReply: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

@@ -156,6 +156,31 @@ function buildTeacherSteps(displayName?: string): Partial<TourStep>[] {
   ];
 }
 
+function buildObserverSteps(displayName?: string): Partial<TourStep>[] {
+  const greetingName = displayName ? `, ${displayName}` : '';
+  return [
+    {
+      title: `Selamat Datang di Portal Observer${greetingName}!`,
+      intro:
+        'Ini adalah ruang pengamatan khusus Dosen Pengampu Mata Kuliah Pembelajaran Bahasa Arab Berbasis Online. Anda dapat memantau kelas, progres siswa, laporan PDF, serta memberi catatan pengamatan.',
+    },
+    {
+      element: '[data-tour="navbar-links"]',
+      title: 'Navigasi Pengamat',
+      intro:
+        'Beralih cepat antara Portal Observer (rekap kelas & catatan pengamatan), Ruang Mengajar (alur 4 pertemuan), Materi & Media, serta Kotak Saran Web siswa.',
+      position: 'bottom',
+    },
+    {
+      element: '[data-tour="navbar-tour-btn"]',
+      title: 'Putar Ulang Panduan',
+      intro:
+        'Klik tombol Panduan ini kapan saja untuk melihat kembali penjelasan navigasi aplikasi.',
+      position: 'bottom',
+    },
+  ];
+}
+
 export function launchWalkthroughTour(options: {
   role: UserRole;
   displayName?: string;
@@ -163,7 +188,11 @@ export function launchWalkthroughTour(options: {
 }): Tour {
   const { role, displayName, onFinished } = options;
   const rawSteps =
-    role === 'guru' ? buildTeacherSteps(displayName) : buildStudentSteps(displayName);
+    role === 'guru'
+      ? buildTeacherSteps(displayName)
+      : role === 'observer'
+        ? buildObserverSteps(displayName)
+        : buildStudentSteps(displayName);
   const steps = filterVisibleSteps(rawSteps);
 
   const tour = introJs.tour();

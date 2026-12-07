@@ -9,11 +9,13 @@
         "email": { "type": "string", "maxLength": 200, "description": "User email address" },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 100, "description": "User display name" },
         "photoURL": { "type": "string", "maxLength": 500, "description": "User avatar photo URL" },
-        "role": { "type": "string", "enum": ["siswa", "guru"], "description": "User role: siswa (student) or guru (teacher)" },
+        "role": { "type": "string", "enum": ["siswa", "guru", "observer"], "description": "User role: siswa (student), guru (teacher), or observer (supervising lecturer)" },
         "kelas": { "type": "string", "maxLength": 100, "description": "Target class level, e.g. Kelas XII Madrasah Aliyah" },
         "schoolName": { "type": "string", "maxLength": 120, "description": "Madrasah / School name" },
         "joinedClassCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]*$", "description": "Active class code joined by student" },
         "activeClassCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]*$", "description": "Currently selected class code managed by teacher" },
+        "observedClassCodes": { "type": "array", "description": "Bounded list (max 10) of class codes observed by this lecturer/observer" },
+        "activeObservedClassCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]*$", "description": "Currently selected observed class code" },
         "xp": { "type": "number", "description": "Total experience points earned" },
         "streak": { "type": "number", "description": "Current daily learning streak count" },
         "level": { "type": "string", "maxLength": 50, "description": "Current learning level (Pemula, Menengah, Mahir)" },
@@ -93,10 +95,71 @@
         "schoolName": { "type": "string", "maxLength": 120, "description": "Madrasah or school name" },
         "teacherUid": { "type": "string", "maxLength": 128, "description": "Firebase UID of the owning teacher" },
         "teacherName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Display name of the teacher" },
+        "courseName": { "type": "string", "maxLength": 120, "description": "Course name, e.g. Pembelajaran Bahasa Arab Berbasis Online" },
+        "lecturerName": { "type": "string", "maxLength": 120, "description": "Supervising lecturer name, e.g. Moh. Fery Fauzi, S.Pd., M.Pd.I." },
+        "observerCode": { "type": "string", "maxLength": 12, "pattern": "^[A-Z0-9]*$", "description": "Secret uppercase observer PIN/code for lecturer access" },
+        "observerEnabled": { "type": "boolean", "description": "Whether observer access is enabled for this classroom" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of class creation" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
       },
       "required": ["classCode", "className", "teacherUid", "teacherName", "createdAt", "updatedAt"]
+    },
+    "ClassObserver": {
+      "title": "Class Observer (Dosen Pengampu)",
+      "description": "Authorized supervising lecturer or observer granted read-only access to a classroom recap (PII-free)",
+      "type": "object",
+      "properties": {
+        "observerUid": { "type": "string", "maxLength": 128, "description": "Firebase UID of the observer/lecturer" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Owning teacher UID from parent class" },
+        "classCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$", "description": "Observed classroom code" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Observer display name (no email PII)" },
+        "lecturerTitle": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Observer role or course title" },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^[A-Z0-9]+$", "description": "Observer invite PIN validated against parent class" },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when observer joined" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["observerUid", "teacherUid", "classCode", "displayName", "lecturerTitle", "inviteCode", "joinedAt", "updatedAt"]
+    },
+    "ObserverEmailInvite": {
+      "title": "Observer Email Invite",
+      "description": "Pre-authorized email invitation created by a teacher so a supervising lecturer signing in with verified email auto-joins as class observer",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string", "maxLength": 128, "description": "Deterministic invite document ID matching ^[a-zA-Z0-9_\\-]+$" },
+        "classCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$", "description": "Target classroom code" },
+        "className": { "type": "string", "minLength": 2, "maxLength": 80, "description": "Target classroom display name" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Owning teacher UID" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Owning teacher display name" },
+        "courseName": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Course title" },
+        "lecturerName": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Supervising lecturer name" },
+        "invitedEmail": { "type": "string", "minLength": 5, "maxLength": 200, "description": "Normalized lowercase invited lecturer email address" },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^[A-Z0-9]+$", "description": "Observer invite PIN matching parent class" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of invite creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["inviteId", "classCode", "className", "teacherUid", "teacherName", "courseName", "lecturerName", "invitedEmail", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "ObserverNote": {
+      "title": "Observer Supervision Note",
+      "description": "Observation notes and evaluation feedback written by the supervising lecturer for the classroom teacher",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "maxLength": 128, "description": "Document ID matching ^[a-zA-Z0-9_\\-]+$" },
+        "classCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$", "description": "Target class code" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Owning teacher UID" },
+        "authorUid": { "type": "string", "maxLength": 128, "description": "Observer author UID" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Observer display name" },
+        "aspect": { "type": "string", "enum": ["pembelajaran", "media_teknologi", "materi_arab", "evaluasi", "umum"], "description": "Observed aspect" },
+        "meetingId": { "type": "string", "enum": ["general", "p1", "p2", "p3", "p4"], "description": "Related meeting or general" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120, "description": "Short summary of observation" },
+        "note": { "type": "string", "minLength": 5, "maxLength": 1500, "description": "Detailed supervision note" },
+        "rating": { "type": "number", "description": "Overall supervision score 1-5" },
+        "status": { "type": "string", "enum": ["baru", "dibaca", "ditindaklanjuti"], "description": "Teacher acknowledgement status" },
+        "teacherReply": { "type": "string", "maxLength": 1500, "description": "Teacher response to the observer note" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["noteId", "classCode", "teacherUid", "authorUid", "authorName", "aspect", "meetingId", "title", "note", "rating", "status", "teacherReply", "createdAt", "updatedAt"]
     },
     "ClassMember": {
       "title": "Class Member Progress",
@@ -169,6 +232,18 @@
     "/classes/{classCode}/members/{studentUid}": {
       "schema": "ClassMember",
       "description": "Per-student attendance, progress, and evaluation recap inside a classroom"
+    },
+    "/classes/{classCode}/observers/{observerUid}": {
+      "schema": "ClassObserver",
+      "description": "Authorized supervising lecturers / observers with read-only class monitoring access"
+    },
+    "/classes/{classCode}/observer_notes/{noteId}": {
+      "schema": "ObserverNote",
+      "description": "Supervision notes written by observing lecturers for the class teacher"
+    },
+    "/observer_email_invites/{inviteId}": {
+      "schema": "ObserverEmailInvite",
+      "description": "Email-targeted observer invitations strictly readable by the owning teacher and verified invited lecturer"
     },
     "/feedbacks/{feedbackId}": {
       "schema": "StudentFeedback",

@@ -11,6 +11,7 @@ import {
 import {
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -33,11 +34,53 @@ import {
   SessionProgressRecord,
   ClassroomRecord,
   ClassMemberRecord,
+  ClassObserverRecord,
+  ObserverEmailInviteRecord,
+  ObserverNoteRecord,
+  ObserverNoteAspect,
+  ObserverNoteStatus,
   StudentFeedbackRecord,
   FeedbackCategory,
   FeedbackMeetingScope,
   FeedbackStatus,
 } from '../types';
+
+const PENDING_OBSERVER_STORAGE_KEY = 'albayan_pending_observer_invite';
+
+export function parseObserverInviteInput(raw: string): { classCode: string; inviteCode: string } | null {
+  const cleaned = raw.trim().toUpperCase();
+  if (!cleaned) return null;
+  const parts = cleaned.split(/[-:\s]+/).filter(Boolean);
+  if (parts.length !== 2) return null;
+  const classCode = parts[0].replace(/[^A-Z0-9]/g, '');
+  const inviteCode = parts[1].replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z0-9]{4,10}$/.test(classCode) || !/^[A-Z0-9]{4,12}$/.test(inviteCode)) {
+    return null;
+  }
+  return { classCode, inviteCode };
+}
+
+function readPendingObserverInviteFromEnv(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramInvite = params.get('observer');
+    if (paramInvite) {
+      const parsed = parseObserverInviteInput(paramInvite);
+      if (parsed) {
+        const normalized = `${parsed.classCode}-${parsed.inviteCode}`;
+        sessionStorage.setItem(PENDING_OBSERVER_STORAGE_KEY, normalized);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('observer');
+        window.history.replaceState({}, '', url.toString());
+        return normalized;
+      }
+    }
+    return sessionStorage.getItem(PENDING_OBSERVER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export interface RegisterPayload {
   name: string;
@@ -85,6 +128,45 @@ function generateClassCode(): string {
     suffix += chars.charAt(Math.floor(Math.random() * chars.length));
   }
   return `HAJ${suffix}`;
+}
+
+async function buildObserverEmailInviteId(classCode: string, normalizedEmail: string): Promise<string> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const data = new TextEncoder().encode(`${classCode}:${normalizedEmail}`);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashHex = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 20);
+      return `${classCode}_${hashHex}`;
+    }
+  } catch {
+    // Fallback below
+  }
+  let acc = 0;
+  for (let i = 0; i < normalizedEmail.length; i++) {
+    acc = (acc * 31 + normalizedEmail.charCodeAt(i)) >>> 0;
+  }
+  return `${classCode}_${acc.toString(36)}`;
+}
+
+async function findVerifiedEmailObserverInvites(user: User): Promise<ObserverEmailInviteRecord[]> {
+  if (!user.email || !user.emailVerified) return [];
+  try {
+    const normalized = user.email.trim().toLowerCase();
+    const snap = await getDocs(
+      query(collection(db, 'observer_email_invites'), where('invitedEmail', '==', normalized))
+    );
+    const list: ObserverEmailInviteRecord[] = [];
+    snap.forEach((d) => {
+      list.push(d.data() as ObserverEmailInviteRecord);
+    });
+    return list;
+  } catch (err) {
+    console.warn('Email observer invite lookup skipped:', err);
+    return [];
+  }
 }
 
 interface AuthContextType {
@@ -182,6 +264,53 @@ interface AuthContextType {
   ) => Promise<{ ok: boolean; error?: string }>;
   markFeedbackUnderstood: (feedbackId: string) => Promise<{ ok: boolean; error?: string }>;
   deleteFeedbackItem: (feedbackId: string) => Promise<{ ok: boolean; error?: string }>;
+  classObservers: ClassObserverRecord[];
+  observerEmailInvites: ObserverEmailInviteRecord[];
+  observedClasses: ClassroomRecord[];
+  activeObservedClassCode: string;
+  observedClassMembers: ClassMemberRecord[];
+  observerNotes: ObserverNoteRecord[];
+  observerNotice: string | null;
+  clearObserverNotice: () => void;
+  pendingObserverInvite: string | null;
+  clearPendingObserverInvite: () => void;
+  configureClassObserver: (payload: {
+    classCode: string;
+    courseName: string;
+    lecturerName: string;
+    observerCode: string;
+    observerEnabled: boolean;
+  }) => Promise<{ ok: boolean; observerCode?: string; error?: string }>;
+  inviteObserverByEmail: (payload: {
+    classCode: string;
+    email: string;
+    courseName: string;
+    lecturerName: string;
+    observerCode: string;
+  }) => Promise<{ ok: boolean; observerCode?: string; error?: string }>;
+  removeObserverEmailInvite: (inviteId: string) => Promise<{ ok: boolean; error?: string }>;
+  removeClassObserver: (classCode: string, observerUid: string) => Promise<{ ok: boolean; error?: string }>;
+  joinClassAsObserver: (payload: {
+    classCode: string;
+    inviteCode: string;
+    lecturerTitle?: string;
+  }) => Promise<{ ok: boolean; className?: string; error?: string }>;
+  leaveObservedClass: (classCode: string) => Promise<void>;
+  setActiveObservedClass: (classCode: string) => Promise<void>;
+  submitObserverNote: (payload: {
+    classCode: string;
+    aspect: ObserverNoteAspect;
+    meetingId: FeedbackMeetingScope;
+    title: string;
+    note: string;
+    rating: number;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  replyToObserverNote: (
+    classCode: string,
+    noteId: string,
+    payload: { status: ObserverNoteStatus; teacherReply: string }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  deleteObserverNote: (classCode: string, noteId: string) => Promise<{ ok: boolean; error?: string }>;
   recordSessionAttendance: (sessionId: PertemuanId) => Promise<void>;
   toggleSessionStep: (
     sessionId: PertemuanId,
@@ -246,6 +375,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [classroomNotice, setClassroomNotice] = useState<string | null>(null);
   const [feedbackList, setFeedbackList] = useState<StudentFeedbackRecord[]>([]);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
+  const [classObservers, setClassObservers] = useState<ClassObserverRecord[]>([]);
+  const [observerEmailInvites, setObserverEmailInvites] = useState<ObserverEmailInviteRecord[]>([]);
+  const [observedClasses, setObservedClasses] = useState<ClassroomRecord[]>([]);
+  const [activeObservedClassCode, setActiveObservedClassCode] = useState<string>('');
+  const [observedClassMembers, setObservedClassMembers] = useState<ClassMemberRecord[]>([]);
+  const [observerNotes, setObserverNotes] = useState<ObserverNoteRecord[]>([]);
+  const [observerNotice, setObserverNotice] = useState<string | null>(null);
+  const [pendingObserverInvite, setPendingObserverInvite] = useState<string | null>(() =>
+    readPendingObserverInviteFromEnv()
+  );
+  const autoJoinedInviteRef = useRef<string | null>(null);
+  const autoAcceptedEmailInvitesRef = useRef<Set<string>>(new Set());
 
   const [loading, setLoading] = useState<boolean>(true);
   const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
@@ -272,6 +413,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearLoginError = () => setLoginError(null);
   const clearClassroomNotice = () => setClassroomNotice(null);
   const clearFeedbackNotice = () => setFeedbackNotice(null);
+  const clearObserverNotice = () => setObserverNotice(null);
+  const clearPendingObserverInvite = () => {
+    setPendingObserverInvite(null);
+    try {
+      sessionStorage.removeItem(PENDING_OBSERVER_STORAGE_KEY);
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const logNonFatalObserverError = (err: unknown, op: OperationType, path: string) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[Observer Firestore ${op}] ${path}:`, msg);
+    if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+      setObserverNotice(
+        'Fitur Observer / Dosen Pengampu menunggu pembaruan aturan keamanan Firestore (firestore.rules) di Firebase Console project al-bayan-cb84f.'
+      );
+    }
+  };
 
   const logNonFatalFeedbackError = (err: unknown, op: OperationType, path: string) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -314,22 +474,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const snap = await getDoc(userDocRef);
 
           if (!snap.exists()) {
+            const emailInvites =
+              chosenRole !== 'guru' ? await findVerifiedEmailObserverInvites(user) : [];
+            const effectiveRole: UserRole =
+              emailInvites.length > 0 && chosenRole !== 'guru' ? 'observer' : chosenRole;
+            const firstInvite = emailInvites[0];
+
             const initialProfile: UserProfile = {
               uid: user.uid,
               email: user.email || '',
               displayName:
                 user.displayName ||
-                (chosenRole === 'guru' ? 'Guru Bahasa Arab MA' : 'Siswa Madrasah Aliyah'),
+                (effectiveRole === 'guru'
+                  ? 'Guru Bahasa Arab MA'
+                  : effectiveRole === 'observer'
+                    ? firstInvite?.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+                    : 'Siswa Madrasah Aliyah'),
               photoURL: user.photoURL || '',
-              role: chosenRole,
+              role: effectiveRole,
               kelas:
-                chosenRole === 'guru'
+                effectiveRole === 'guru'
                   ? 'Guru Pengampu Bahasa Arab MA'
-                  : 'Kelas XII Madrasah Aliyah',
-              schoolName: 'Madrasah Aliyah',
-              xp: chosenRole === 'guru' ? 200 : 50,
+                  : effectiveRole === 'observer'
+                    ? `Dosen Pengampu • ${
+                        firstInvite?.courseName || 'Pembelajaran Bahasa Arab Berbasis Online'
+                      }`
+                    : 'Kelas XII Madrasah Aliyah',
+              schoolName:
+                effectiveRole === 'observer' ? 'Pendidikan Bahasa Arab' : 'Madrasah Aliyah',
+              xp: effectiveRole === 'siswa' ? 50 : 200,
               streak: 1,
-              level: chosenRole === 'guru' ? 'Mahir' : 'Pemula',
+              level:
+                effectiveRole === 'guru'
+                  ? 'Mahir'
+                  : effectiveRole === 'observer'
+                    ? 'Dosen Pengampu'
+                    : 'Pemula',
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
             };
@@ -350,6 +530,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const emptyMap = buildEmptySessionMap('');
         sessionMapRef.current = emptyMap;
         userProfileRef.current = null;
+        autoJoinedInviteRef.current = null;
+        autoAcceptedEmailInvitesRef.current.clear();
         setStudentPreviewState(false);
         startTransition(() => {
           setUserProfile(null);
@@ -364,6 +546,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setClassroomNotice(null);
           setFeedbackList([]);
           setFeedbackNotice(null);
+          setClassObservers([]);
+          setObserverEmailInvites([]);
+          setObservedClasses([]);
+          setActiveObservedClassCode('');
+          setObservedClassMembers([]);
+          setObserverNotes([]);
+          setObserverNotice(null);
         });
       }
       setLoading(false);
@@ -611,6 +800,221 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubMembers();
   }, [currentUser, userProfile?.role, activeClassCode]);
 
+  // Listen to observers & observer notes for teacher's active classroom
+  useEffect(() => {
+    if (!currentUser || userProfile?.role !== 'guru' || !activeClassCode) {
+      if (userProfile?.role === 'guru') {
+        setClassObservers([]);
+        setObserverNotes([]);
+      }
+      return;
+    }
+
+    const observersQuery = query(
+      collection(db, 'classes', activeClassCode, 'observers'),
+      where('teacherUid', '==', currentUser.uid)
+    );
+    const unsubObservers = onSnapshot(
+      observersQuery,
+      (snapshot) => {
+        const list: ClassObserverRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ClassObserverRecord);
+        });
+        list.sort((a, b) => a.displayName.localeCompare(b.displayName, 'id'));
+        startTransition(() => {
+          setClassObservers(list);
+        });
+      },
+      (error) => {
+        logNonFatalObserverError(error, OperationType.LIST, `classes/${activeClassCode}/observers`);
+      }
+    );
+
+    const notesQuery = query(
+      collection(db, 'classes', activeClassCode, 'observer_notes'),
+      where('teacherUid', '==', currentUser.uid)
+    );
+    const unsubNotes = onSnapshot(
+      notesQuery,
+      (snapshot) => {
+        const list: ObserverNoteRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ObserverNoteRecord);
+        });
+        list.sort((a, b) => {
+          const toMs = (v: unknown) =>
+            v && typeof v === 'object' && 'toMillis' in v && typeof (v as any).toMillis === 'function'
+              ? (v as any).toMillis()
+              : 0;
+          return toMs(b.updatedAt || b.createdAt) - toMs(a.updatedAt || a.createdAt);
+        });
+        startTransition(() => {
+          setObserverNotes(list);
+        });
+      },
+      (error) => {
+        logNonFatalObserverError(error, OperationType.LIST, `classes/${activeClassCode}/observer_notes`);
+      }
+    );
+
+    const emailInvitesQuery = query(
+      collection(db, 'observer_email_invites'),
+      where('teacherUid', '==', currentUser.uid)
+    );
+    const unsubEmailInvites = onSnapshot(
+      emailInvitesQuery,
+      (snapshot) => {
+        const list: ObserverEmailInviteRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ObserverEmailInviteRecord);
+        });
+        list.sort((a, b) => a.invitedEmail.localeCompare(b.invitedEmail, 'id'));
+        startTransition(() => {
+          setObserverEmailInvites(list);
+        });
+      },
+      (error) => {
+        logNonFatalObserverError(error, OperationType.LIST, 'observer_email_invites');
+      }
+    );
+
+    return () => {
+      unsubObservers();
+      unsubNotes();
+      unsubEmailInvites();
+    };
+  }, [currentUser, userProfile?.role, activeClassCode]);
+
+  // Load observed classrooms list from userProfile.observedClassCodes (when role === 'observer' or 'guru')
+  useEffect(() => {
+    const codes = Array.isArray(userProfile?.observedClassCodes)
+      ? userProfile.observedClassCodes.filter((c) => /^[A-Z0-9]{4,10}$/.test(c))
+      : [];
+
+    if (!currentUser || !userProfile || (userProfile.role !== 'observer' && userProfile.role !== 'guru') || codes.length === 0) {
+      setObservedClasses([]);
+      setActiveObservedClassCode('');
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all(
+      codes.map(async (code) => {
+        try {
+          const observerSnap = await getDoc(doc(db, 'classes', code, 'observers', currentUser.uid));
+          if (!observerSnap.exists()) return null;
+          const clsSnap = await getDoc(doc(db, 'classes', code));
+          return clsSnap.exists() ? (clsSnap.data() as ClassroomRecord) : null;
+        } catch (err) {
+          logNonFatalObserverError(err, OperationType.GET, `classes/${code}`);
+          return null;
+        }
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      const validClasses = results.filter((c): c is ClassroomRecord => c !== null);
+      startTransition(() => {
+        setObservedClasses(validClasses);
+        const preferred = userProfile.activeObservedClassCode;
+        if (preferred && validClasses.some((c) => c.classCode === preferred)) {
+          setActiveObservedClassCode(preferred);
+        } else if (validClasses.length > 0) {
+          setActiveObservedClassCode((prev) =>
+            prev && validClasses.some((c) => c.classCode === prev) ? prev : validClasses[0].classCode
+          );
+        } else {
+          setActiveObservedClassCode('');
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, userProfile?.role, userProfile?.observedClassCodes, userProfile?.activeObservedClassCode]);
+
+  // Real-time listeners for observer's active observed classroom (members + observer_notes + observer record)
+  useEffect(() => {
+    if (!currentUser || userProfile?.role !== 'observer' || !activeObservedClassCode) {
+      setObservedClassMembers([]);
+      if (userProfile?.role === 'observer') {
+        setObserverNotes([]);
+        setClassObservers([]);
+      }
+      return;
+    }
+
+    const code = activeObservedClassCode;
+    const unsubMembers = onSnapshot(
+      collection(db, 'classes', code, 'members'),
+      (snapshot) => {
+        const list: ClassMemberRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ClassMemberRecord);
+        });
+        list.sort((a, b) => a.displayName.localeCompare(b.displayName, 'id'));
+        startTransition(() => {
+          setObservedClassMembers(list);
+        });
+      },
+      (error) => {
+        logNonFatalObserverError(error, OperationType.LIST, `classes/${code}/members`);
+      }
+    );
+
+    const unsubNotes = onSnapshot(
+      collection(db, 'classes', code, 'observer_notes'),
+      (snapshot) => {
+        const list: ObserverNoteRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as ObserverNoteRecord);
+        });
+        list.sort((a, b) => {
+          const toMs = (v: unknown) =>
+            v && typeof v === 'object' && 'toMillis' in v && typeof (v as any).toMillis === 'function'
+              ? (v as any).toMillis()
+              : 0;
+          return toMs(b.updatedAt || b.createdAt) - toMs(a.updatedAt || a.createdAt);
+        });
+        startTransition(() => {
+          setObserverNotes(list);
+        });
+      },
+      (error) => {
+        logNonFatalObserverError(error, OperationType.LIST, `classes/${code}/observer_notes`);
+      }
+    );
+
+    const unsubSelfObserver = onSnapshot(
+      doc(db, 'classes', code, 'observers', currentUser.uid),
+      async (snap) => {
+        if (!snap.exists()) {
+          setObserverNotice(`Akses pengamatan untuk kelas ${code} telah dicabut oleh guru pemilik kelas.`);
+          const remaining = (userProfile?.observedClassCodes || []).filter((c) => c !== code);
+          try {
+            await updateDoc(doc(db, 'users', currentUser.uid), {
+              observedClassCodes: remaining,
+              activeObservedClassCode: remaining[0] || '',
+              updatedAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            logNonFatalObserverError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+          }
+        }
+      },
+      (error) => {
+        logNonFatalObserverError(error, OperationType.GET, `classes/${code}/observers/${currentUser.uid}`);
+      }
+    );
+
+    return () => {
+      unsubMembers();
+      unsubNotes();
+      unsubSelfObserver();
+    };
+  }, [currentUser, userProfile?.role, activeObservedClassCode]);
+
   // Real-time listener for student web feedback/critiques and teacher notes
   useEffect(() => {
     if (!currentUser || !userProfile?.role) {
@@ -635,7 +1039,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return 0;
     };
 
-    if (userProfile.role === 'guru') {
+    if (userProfile.role === 'guru' || userProfile.role === 'observer') {
       const webInboxMap = new Map<string, StudentFeedbackRecord>();
       const teacherOwnedMap = new Map<string, StudentFeedbackRecord>();
 
@@ -666,19 +1070,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       );
 
-      const unsubTeacherOwned = onSnapshot(
-        query(collection(db, 'feedbacks'), where('teacherUid', '==', currentUser.uid)),
-        (snapshot) => {
-          teacherOwnedMap.clear();
-          snapshot.forEach((d) => {
-            teacherOwnedMap.set(d.id, d.data() as StudentFeedbackRecord);
-          });
-          emitMerged();
-        },
-        (error) => {
-          logNonFatalFeedbackError(error, OperationType.LIST, 'feedbacks');
-        }
-      );
+      const unsubTeacherOwned =
+        userProfile.role === 'guru'
+          ? onSnapshot(
+              query(collection(db, 'feedbacks'), where('teacherUid', '==', currentUser.uid)),
+              (snapshot) => {
+                teacherOwnedMap.clear();
+                snapshot.forEach((d) => {
+                  teacherOwnedMap.set(d.id, d.data() as StudentFeedbackRecord);
+                });
+                emitMerged();
+              },
+              (error) => {
+                logNonFatalFeedbackError(error, OperationType.LIST, 'feedbacks');
+              }
+            )
+          : () => {};
 
       return () => {
         unsubWebInbox();
@@ -743,16 +1150,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         displayName: cleanName,
         photoURL: '',
         role,
-        kelas:
-          (kelas?.trim() ||
-            (role === 'guru' ? 'Guru Pengampu Bahasa Arab MA' : 'Kelas XII Madrasah Aliyah')).slice(
-            0,
-            100
-          ),
-        schoolName: (schoolName?.trim() || 'Madrasah Aliyah').slice(0, 120),
-        xp: role === 'guru' ? 200 : 50,
+        kelas: (
+          kelas?.trim() ||
+          (role === 'guru'
+            ? 'Guru Pengampu Bahasa Arab MA'
+            : role === 'observer'
+              ? 'Dosen Pengampu • Pembelajaran Bahasa Arab Berbasis Online'
+              : 'Kelas XII Madrasah Aliyah')
+        ).slice(0, 100),
+        schoolName: (
+          schoolName?.trim() ||
+          (role === 'observer' ? 'Pendidikan Bahasa Arab' : 'Madrasah Aliyah')
+        ).slice(0, 120),
+        xp: role === 'siswa' ? 50 : 200,
         streak: 1,
-        level: role === 'guru' ? 'Mahir' : 'Pemula',
+        level:
+          role === 'guru' ? 'Mahir' : role === 'observer' ? 'Dosen Pengampu' : 'Pemula',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -773,7 +1186,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Sign in existing Siswa / Guru account via Email & Password
+  // Sign in existing Siswa / Guru / Observer account via Email & Password
   const loginWithEmail = async ({ email, password, role }: EmailLoginPayload) => {
     setLoginError(null);
     setAuthSubmitting(true);
@@ -788,7 +1201,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const snap = await getDoc(userDocRef);
         if (snap.exists()) {
           const existing = snap.data() as UserProfile;
-          if (existing.role === 'siswa' && role === 'guru') {
+          if (existing.role === 'siswa' && (role === 'guru' || role === 'observer')) {
             await signOut(auth);
             setCurrentUser(null);
             setUserProfile(null);
@@ -818,23 +1231,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const userDocRef = doc(db, 'users', cred.user.uid);
         const snap = await getDoc(userDocRef);
         if (!snap.exists()) {
+          const emailInvites =
+            chosenRole !== 'guru' ? await findVerifiedEmailObserverInvites(cred.user) : [];
+          const effectiveRole: UserRole =
+            emailInvites.length > 0 && chosenRole !== 'guru' ? 'observer' : chosenRole;
+          const firstInvite = emailInvites[0];
+
           const newProf: UserProfile = {
             uid: cred.user.uid,
             email: cred.user.email || '',
             displayName: (
               cred.user.displayName ||
-              (chosenRole === 'guru' ? 'Guru Bahasa Arab MA' : 'Siswa Madrasah Aliyah')
+              (effectiveRole === 'guru'
+                ? 'Guru Bahasa Arab MA'
+                : effectiveRole === 'observer'
+                  ? firstInvite?.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+                  : 'Siswa Madrasah Aliyah')
             ).slice(0, 100),
             photoURL: cred.user.photoURL || '',
-            role: chosenRole,
+            role: effectiveRole,
             kelas:
-              chosenRole === 'guru'
+              effectiveRole === 'guru'
                 ? 'Guru Pengampu Bahasa Arab MA'
-                : 'Kelas XII Madrasah Aliyah',
-            schoolName: 'Madrasah Aliyah',
-            xp: chosenRole === 'guru' ? 200 : 50,
+                : effectiveRole === 'observer'
+                  ? `Dosen Pengampu • ${
+                      firstInvite?.courseName || 'Pembelajaran Bahasa Arab Berbasis Online'
+                    }`
+                  : 'Kelas XII Madrasah Aliyah',
+            schoolName:
+              effectiveRole === 'observer' ? 'Pendidikan Bahasa Arab' : 'Madrasah Aliyah',
+            xp: effectiveRole === 'siswa' ? 50 : 200,
             streak: 1,
-            level: chosenRole === 'guru' ? 'Mahir' : 'Pemula',
+            level:
+              effectiveRole === 'guru'
+                ? 'Mahir'
+                : effectiveRole === 'observer'
+                  ? 'Dosen Pengampu'
+                  : 'Pemula',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };
@@ -842,7 +1275,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUserProfile(newProf);
         } else {
           const existing = snap.data() as UserProfile;
-          if (existing.role === 'siswa' && chosenRole === 'guru') {
+          if (existing.role === 'siswa' && (chosenRole === 'guru' || chosenRole === 'observer')) {
             await signOut(auth);
             setCurrentUser(null);
             setUserProfile(null);
@@ -860,11 +1293,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const isStudentPreview = userProfile?.role === 'guru' && studentPreviewState;
+  const isStudentPreview =
+    (userProfile?.role === 'guru' || userProfile?.role === 'observer') && studentPreviewState;
 
   const setStudentPreview = (enabled: boolean) => {
     const activeRole = userProfileRef.current?.role || userProfile?.role;
-    if (activeRole !== 'guru') {
+    if (activeRole !== 'guru' && activeRole !== 'observer') {
       setStudentPreviewState(false);
       return;
     }
@@ -1159,6 +1593,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ),
         teacherUid: currentUser.uid,
         teacherName: (userProfile.displayName || 'Guru Bahasa Arab').slice(0, 80),
+        courseName: 'Pembelajaran Bahasa Arab Berbasis Online',
+        lecturerName: 'Moh. Fery Fauzi, S.Pd., M.Pd.I.',
+        observerCode: '',
+        observerEnabled: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -1414,6 +1852,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       }
 
+      if (profile.role === 'observer' && Array.isArray(profile.observedClassCodes)) {
+        await Promise.all(
+          profile.observedClassCodes.map(async (code) => {
+            try {
+              await updateDoc(doc(db, 'classes', code, 'observers', currentUser.uid), {
+                displayName: cleanName,
+                lecturerTitle: cleanKelas || 'Dosen Pengampu • Pembelajaran Bahasa Arab Berbasis Online',
+                updatedAt: serverTimestamp(),
+              });
+            } catch (obsErr) {
+              logNonFatalObserverError(
+                obsErr,
+                OperationType.UPDATE,
+                `classes/${code}/observers/${currentUser.uid}`
+              );
+            }
+          })
+        );
+      }
+
       return { ok: true };
     } catch (err: any) {
       try {
@@ -1530,6 +1988,516 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
   };
+
+  const configureClassObserver = async (payload: {
+    classCode: string;
+    courseName: string;
+    lecturerName: string;
+    observerCode: string;
+    observerEnabled: boolean;
+  }): Promise<{ ok: boolean; observerCode?: string; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat mengatur akses observer.' };
+    }
+    const cleanClassCode = payload.classCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,10}$/.test(cleanClassCode)) {
+      return { ok: false, error: 'Kode kelas tidak valid.' };
+    }
+
+    const cleanPin = payload.observerCode
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 12);
+
+    if (payload.observerEnabled && cleanPin.length < 4) {
+      return {
+        ok: false,
+        error: 'PIN Pengamat minimal 4 karakter huruf/angka (contoh: FERY26).',
+      };
+    }
+
+    const cleanCourse = (payload.courseName || 'Pembelajaran Bahasa Arab Berbasis Online')
+      .trim()
+      .slice(0, 120);
+    const cleanLecturer = (payload.lecturerName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.')
+      .trim()
+      .slice(0, 120);
+
+    try {
+      await updateDoc(doc(db, 'classes', cleanClassCode), {
+        courseName: cleanCourse,
+        lecturerName: cleanLecturer,
+        observerCode: cleanPin,
+        observerEnabled: payload.observerEnabled,
+        updatedAt: serverTimestamp(),
+      });
+
+      const matchingInvites = observerEmailInvites.filter((inv) => inv.classCode === cleanClassCode);
+      if (matchingInvites.length > 0 && payload.observerEnabled && cleanPin) {
+        await Promise.all(
+          matchingInvites.map((inv) =>
+            updateDoc(doc(db, 'observer_email_invites', inv.inviteId), {
+              courseName: cleanCourse,
+              lecturerName: cleanLecturer,
+              inviteCode: cleanPin,
+              updatedAt: serverTimestamp(),
+            }).catch((err) => {
+              logNonFatalObserverError(err, OperationType.UPDATE, `observer_email_invites/${inv.inviteId}`);
+            })
+          )
+        );
+      }
+
+      setObserverNotice(null);
+      return { ok: true, observerCode: cleanPin };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.UPDATE, `classes/${cleanClassCode}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal menyimpan pengaturan observer karena firestore.rules di Firebase Console belum diperbarui.'
+          : msg || 'Gagal menyimpan pengaturan observer.',
+      };
+    }
+  };
+
+  const inviteObserverByEmail = async (payload: {
+    classCode: string;
+    email: string;
+    courseName: string;
+    lecturerName: string;
+    observerCode: string;
+  }): Promise<{ ok: boolean; observerCode?: string; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat mengundang dosen via email.' };
+    }
+    const cleanClassCode = payload.classCode.trim().toUpperCase();
+    const cls = teacherClasses.find((c) => c.classCode === cleanClassCode);
+    if (!cls) {
+      return { ok: false, error: 'Pilih kelas aktif terlebih dahulu.' };
+    }
+
+    const cleanEmail = payload.email.trim().toLowerCase().slice(0, 200);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Format email dosen tidak valid. Contoh: mohferyfauzi.fs@um.ac.id' };
+    }
+
+    const cleanPin = (payload.observerCode || cls.observerCode || 'FERY26')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 12);
+    if (cleanPin.length < 4) {
+      return {
+        ok: false,
+        error: 'PIN Pengamat minimal 4 karakter huruf/angka (contoh: FERY26).',
+      };
+    }
+
+    const cleanCourse = (
+      payload.courseName ||
+      cls.courseName ||
+      'Pembelajaran Bahasa Arab Berbasis Online'
+    )
+      .trim()
+      .slice(0, 120);
+    const cleanLecturer = (
+      payload.lecturerName ||
+      cls.lecturerName ||
+      'Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+    )
+      .trim()
+      .slice(0, 120);
+
+    try {
+      await updateDoc(doc(db, 'classes', cleanClassCode), {
+        courseName: cleanCourse,
+        lecturerName: cleanLecturer,
+        observerCode: cleanPin,
+        observerEnabled: true,
+        updatedAt: serverTimestamp(),
+      });
+
+      const inviteId = await buildObserverEmailInviteId(cleanClassCode, cleanEmail);
+      const inviteRef = doc(db, 'observer_email_invites', inviteId);
+      const existingSnap = await getDoc(inviteRef);
+
+      if (existingSnap.exists()) {
+        await updateDoc(inviteRef, {
+          className: cls.className.slice(0, 80),
+          teacherName: (profile.displayName || cls.teacherName || 'Guru Pengampu').slice(0, 80),
+          courseName: cleanCourse,
+          lecturerName: cleanLecturer,
+          inviteCode: cleanPin,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(inviteRef, {
+          inviteId,
+          classCode: cleanClassCode,
+          className: cls.className.slice(0, 80),
+          teacherUid: currentUser.uid,
+          teacherName: (profile.displayName || cls.teacherName || 'Guru Pengampu').slice(0, 80),
+          courseName: cleanCourse,
+          lecturerName: cleanLecturer,
+          invitedEmail: cleanEmail,
+          inviteCode: cleanPin,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      setObserverNotice(null);
+      return { ok: true, observerCode: cleanPin };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.WRITE, 'observer_email_invites');
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal menambahkan email dosen karena aturan Firestore (firestore.rules) di Firebase Console perlu diperbarui.'
+          : msg || 'Gagal menambahkan undangan email dosen.',
+      };
+    }
+  };
+
+  const removeObserverEmailInvite = async (
+    inviteId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat menghapus undangan email.' };
+    }
+    try {
+      await deleteDoc(doc(db, 'observer_email_invites', inviteId));
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.DELETE, `observer_email_invites/${inviteId}`);
+      return { ok: false, error: msg || 'Gagal menghapus undangan email dosen.' };
+    }
+  };
+
+  const removeClassObserver = async (
+    classCode: string,
+    observerUid: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat mencabut akses observer.' };
+    }
+    try {
+      await deleteDoc(doc(db, 'classes', classCode, 'observers', observerUid));
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.DELETE, `classes/${classCode}/observers/${observerUid}`);
+      return { ok: false, error: msg || 'Gagal mencabut akses observer.' };
+    }
+  };
+
+  const joinClassAsObserver = async (payload: {
+    classCode: string;
+    inviteCode: string;
+    lecturerTitle?: string;
+  }): Promise<{ ok: boolean; className?: string; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || !profile) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+    if (profile.role !== 'observer' && profile.role !== 'guru') {
+      return { ok: false, error: 'Akun siswa tidak dapat bergabung sebagai observer kelas.' };
+    }
+
+    const code = payload.classCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const pin = payload.inviteCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z0-9]{4,10}$/.test(code) || !/^[A-Z0-9]{4,12}$/.test(pin)) {
+      return { ok: false, error: 'Format Kode Kelas atau PIN Pengamat tidak valid.' };
+    }
+
+    try {
+      const classSnap = await getDoc(doc(db, 'classes', code));
+      if (!classSnap.exists()) {
+        return { ok: false, error: `Kelas dengan kode "${code}" tidak ditemukan.` };
+      }
+
+      const classData = classSnap.data() as ClassroomRecord;
+      if (!classData.observerEnabled || !classData.observerCode) {
+        return {
+          ok: false,
+          error: 'Mode Pengamat / Observer belum diaktifkan oleh guru pengampu pada kelas ini.',
+        };
+      }
+      if (classData.observerCode.toUpperCase() !== pin) {
+        return {
+          ok: false,
+          error: 'PIN Pengamat tidak cocok. Periksa kembali kode undangan dari guru.',
+        };
+      }
+
+      const observerRef = doc(db, 'classes', code, 'observers', currentUser.uid);
+      const existingSnap = await getDoc(observerRef);
+      const safeName = (
+        profile.displayName ||
+        classData.lecturerName ||
+        'Moh. Fery Fauzi, S.Pd., M.Pd.I.'
+      )
+        .trim()
+        .slice(0, 100);
+      const safeTitle = (
+        payload.lecturerTitle ||
+        profile.kelas ||
+        `Dosen Pengampu • ${classData.courseName || 'Pembelajaran Bahasa Arab Berbasis Online'}`
+      )
+        .trim()
+        .slice(0, 120);
+
+      if (existingSnap.exists()) {
+        await updateDoc(observerRef, {
+          displayName: safeName,
+          lecturerTitle: safeTitle,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(observerRef, {
+          observerUid: currentUser.uid,
+          teacherUid: classData.teacherUid,
+          classCode: code,
+          displayName: safeName,
+          lecturerTitle: safeTitle,
+          inviteCode: pin,
+          joinedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const prevCodes = Array.isArray(profile.observedClassCodes) ? profile.observedClassCodes : [];
+      const nextCodes = Array.from(new Set([code, ...prevCodes])).slice(0, 10);
+      const nextProfile: UserProfile = {
+        ...profile,
+        observedClassCodes: nextCodes,
+        activeObservedClassCode: code,
+        updatedAt: new Date().toISOString(),
+      };
+      await updateDoc(doc(db, 'users', currentUser.uid), {
+        observedClassCodes: nextCodes,
+        activeObservedClassCode: code,
+        updatedAt: nextProfile.updatedAt,
+      });
+      userProfileRef.current = nextProfile;
+      setUserProfile(nextProfile);
+      setActiveObservedClassCode(code);
+      clearPendingObserverInvite();
+      setObserverNotice(null);
+
+      return { ok: true, className: classData.className };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.WRITE, `classes/${code}/observers/${currentUser.uid}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Akses Observer ditolak karena firestore.rules di Firebase Console project al-bayan-cb84f belum diperbarui.'
+          : msg || 'Gagal bergabung sebagai observer kelas.',
+      };
+    }
+  };
+
+  const leaveObservedClass = async (classCode: string) => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || !profile) return;
+    const code = classCode.trim().toUpperCase();
+    try {
+      await deleteDoc(doc(db, 'classes', code, 'observers', currentUser.uid));
+    } catch (err) {
+      logNonFatalObserverError(err, OperationType.DELETE, `classes/${code}/observers/${currentUser.uid}`);
+    }
+    const nextCodes = (profile.observedClassCodes || []).filter((c) => c !== code);
+    const nextActive = nextCodes[0] || '';
+    try {
+      await updateDoc(doc(db, 'users', currentUser.uid), {
+        observedClassCodes: nextCodes,
+        activeObservedClassCode: nextActive,
+        updatedAt: new Date().toISOString(),
+      });
+      setUserProfile({
+        ...profile,
+        observedClassCodes: nextCodes,
+        activeObservedClassCode: nextActive,
+      });
+      setActiveObservedClassCode(nextActive);
+    } catch (err) {
+      logNonFatalObserverError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+    }
+  };
+
+  const setActiveObservedClass = async (classCode: string) => {
+    const profile = userProfileRef.current || userProfile;
+    const clean = classCode.trim().toUpperCase();
+    setActiveObservedClassCode(clean);
+    if (!currentUser || !profile) return;
+    try {
+      await updateDoc(doc(db, 'users', currentUser.uid), {
+        activeObservedClassCode: clean,
+        updatedAt: new Date().toISOString(),
+      });
+      setUserProfile({
+        ...profile,
+        activeObservedClassCode: clean,
+      });
+    } catch (err) {
+      logNonFatalObserverError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+    }
+  };
+
+  const submitObserverNote = async (payload: {
+    classCode: string;
+    aspect: ObserverNoteAspect;
+    meetingId: FeedbackMeetingScope;
+    title: string;
+    note: string;
+    rating: number;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || !profile) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+    const cls = observedClasses.find((c) => c.classCode === payload.classCode);
+    if (!cls) {
+      return { ok: false, error: 'Pilih kelas yang sedang diamati terlebih dahulu.' };
+    }
+    const cleanTitle = payload.title.trim().slice(0, 120);
+    const cleanNote = payload.note.trim().slice(0, 1500);
+    const safeRating = Math.max(1, Math.min(5, Math.round(payload.rating || 5)));
+    if (cleanTitle.length < 2) {
+      return { ok: false, error: 'Judul catatan pengamatan minimal 2 karakter.' };
+    }
+    if (cleanNote.length < 5) {
+      return { ok: false, error: 'Isi catatan pengamatan minimal 5 karakter.' };
+    }
+
+    const noteRef = doc(collection(db, 'classes', cls.classCode, 'observer_notes'));
+    try {
+      await setDoc(noteRef, {
+        noteId: noteRef.id,
+        classCode: cls.classCode,
+        teacherUid: cls.teacherUid,
+        authorUid: currentUser.uid,
+        authorName: (profile.displayName || 'Moh. Fery Fauzi, S.Pd., M.Pd.I.').trim().slice(0, 100),
+        aspect: payload.aspect,
+        meetingId: payload.meetingId,
+        title: cleanTitle,
+        note: cleanNote,
+        rating: safeRating,
+        status: 'baru',
+        teacherReply: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.CREATE, `classes/${cls.classCode}/observer_notes/${noteRef.id}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal menyimpan catatan pengamatan karena aturan Firestore menolak.'
+          : msg || 'Gagal mengirim catatan pengamatan.',
+      };
+    }
+  };
+
+  const replyToObserverNote = async (
+    classCode: string,
+    noteId: string,
+    payload: { status: ObserverNoteStatus; teacherReply: string }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat menanggapi catatan observer.' };
+    }
+    try {
+      await updateDoc(doc(db, 'classes', classCode, 'observer_notes', noteId), {
+        status: payload.status,
+        teacherReply: payload.teacherReply.trim().slice(0, 1500),
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.UPDATE, `classes/${classCode}/observer_notes/${noteId}`);
+      return { ok: false, error: msg || 'Gagal memperbarui tanggapan catatan observer.' };
+    }
+  };
+
+  const deleteObserverNote = async (
+    classCode: string,
+    noteId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+    try {
+      await deleteDoc(doc(db, 'classes', classCode, 'observer_notes', noteId));
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalObserverError(err, OperationType.DELETE, `classes/${classCode}/observer_notes/${noteId}`);
+      return { ok: false, error: msg || 'Gagal menghapus catatan pengamatan.' };
+    }
+  };
+
+  // Auto-join pending ?observer=CLASSCODE-PIN invite right after observer/teacher signs in
+  useEffect(() => {
+    if (!currentUser || !userProfile || !pendingObserverInvite) return;
+    if (userProfile.role !== 'observer' && userProfile.role !== 'guru') return;
+    if (autoJoinedInviteRef.current === `${currentUser.uid}:${pendingObserverInvite}`) return;
+
+    const parsed = parseObserverInviteInput(pendingObserverInvite);
+    if (!parsed) {
+      clearPendingObserverInvite();
+      return;
+    }
+
+    autoJoinedInviteRef.current = `${currentUser.uid}:${pendingObserverInvite}`;
+    void joinClassAsObserver({
+      classCode: parsed.classCode,
+      inviteCode: parsed.inviteCode,
+    });
+  }, [currentUser, userProfile?.role, pendingObserverInvite]);
+
+  // Auto-accept verified email invitations in /observer_email_invites for signed-in lecturer/guru
+  useEffect(() => {
+    if (!currentUser || !userProfile || !currentUser.email || !currentUser.emailVerified) return;
+    if (userProfile.role !== 'observer' && userProfile.role !== 'guru') return;
+
+    let cancelled = false;
+    void findVerifiedEmailObserverInvites(currentUser).then(async (invites) => {
+      if (cancelled || invites.length === 0) return;
+      for (const inv of invites) {
+        const key = `${currentUser.uid}:${inv.classCode}:${inv.inviteCode}`;
+        const alreadyObserved = (userProfileRef.current?.observedClassCodes || []).includes(inv.classCode);
+        if (alreadyObserved || autoAcceptedEmailInvitesRef.current.has(key)) continue;
+        autoAcceptedEmailInvitesRef.current.add(key);
+        const res = await joinClassAsObserver({
+          classCode: inv.classCode,
+          inviteCode: inv.inviteCode,
+          lecturerTitle: `Dosen Pengampu • ${inv.courseName}`,
+        });
+        if (!res.ok) {
+          autoAcceptedEmailInvitesRef.current.delete(key);
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, userProfile?.role, userProfile?.observedClassCodes]);
 
   const submitStudentFeedback = async (payload: {
     category: FeedbackCategory;
@@ -1748,7 +2716,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const markSessionActivity = async (sessionId: PertemuanId, stepId: MeetingStepId) => {
     if (!currentUser) return;
-    if (userProfileRef.current?.role === 'guru') return;
+    if (userProfileRef.current?.role === 'guru' || userProfileRef.current?.role === 'observer') return;
 
     const current =
       sessionMapRef.current[sessionId] || createDefaultSessionRecord(currentUser.uid, sessionId);
@@ -1922,6 +2890,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         replyToStudentFeedback,
         markFeedbackUnderstood,
         deleteFeedbackItem,
+        classObservers,
+        observerEmailInvites,
+        observedClasses,
+        activeObservedClassCode,
+        observedClassMembers,
+        observerNotes,
+        observerNotice,
+        clearObserverNotice,
+        pendingObserverInvite,
+        clearPendingObserverInvite,
+        configureClassObserver,
+        inviteObserverByEmail,
+        removeObserverEmailInvite,
+        removeClassObserver,
+        joinClassAsObserver,
+        leaveObservedClass,
+        setActiveObservedClass,
+        submitObserverNote,
+        replyToObserverNote,
+        deleteObserverNote,
         recordSessionAttendance,
         toggleSessionStep,
         recordSessionQuizScore,
