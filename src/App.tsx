@@ -22,6 +22,7 @@ import { QiraahView } from './components/QiraahView';
 import { MeetingsView } from './components/MeetingsView';
 import { PresentationModal } from './components/PresentationModal';
 import { ProfileModal } from './components/ProfileModal';
+import { StudentFeedbackView } from './components/StudentFeedbackView';
 import { MEETINGS_CURRICULUM } from './data/meetingsData';
 import { PertemuanId } from './types';
 import {
@@ -91,6 +92,7 @@ const getModuleLabel = (tab: string, isGuru: boolean): string => {
     quiz: isGuru ? 'Bank Soal & Simulasi Kuis' : 'Ujian & Kuis Evaluasi',
     tutor: 'Tutor Ustadz Al-Bayan AI',
     saved: 'Kamus Pribadi Saya',
+    feedback: 'Saran & Perbaikan',
     teacher: 'Dashboard Guru & Rekap Kelas',
   };
   return labels[tab] || 'Modul Belajar';
@@ -281,6 +283,9 @@ const MainAppContent: React.FC = () => {
         {effectiveTab === 'quiz' && <QuizView />}
         {effectiveTab === 'tutor' && <TutorChatView />}
         {effectiveTab === 'saved' && <SavedWordsView />}
+        {effectiveTab === 'feedback' && (
+          <StudentFeedbackView onOpenMeeting={handleOpenMeeting} />
+        )}
         {effectiveTab === 'teacher' && isGuru && (
           <TeacherPortalView
             onOpenMeeting={handleOpenMeeting}

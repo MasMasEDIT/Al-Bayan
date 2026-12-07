@@ -115,6 +115,29 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last synced progress" }
       },
       "required": ["studentUid", "teacherUid", "classCode", "displayName", "attendance", "completedSteps", "scores", "completedSessions", "joinedAt", "updatedAt"]
+    },
+    "StudentFeedback": {
+      "title": "Student Feedback & Improvement",
+      "description": "Two-way suggestions, bug/material improvement reports from students, and learning feedback from teachers",
+      "type": "object",
+      "properties": {
+        "feedbackId": { "type": "string", "maxLength": 128, "description": "Document ID matching ^[a-zA-Z0-9_\\-]+$" },
+        "direction": { "type": "string", "enum": ["student_to_teacher", "teacher_to_student"], "description": "Who initiated the feedback" },
+        "studentUid": { "type": "string", "maxLength": 128, "description": "Student Firebase UID" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Student display name (PII-free)" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Target or authoring teacher UID (empty string if student has not joined a class)" },
+        "classCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]*$", "description": "Class code if associated with a class" },
+        "category": { "type": "string", "enum": ["materi", "audio_media", "kuis_evaluasi", "tampilan_bug", "saran_fitur", "perbaikan_nilai", "catatan_belajar"], "description": "Feedback topic category" },
+        "meetingId": { "type": "string", "enum": ["general", "p1", "p2", "p3", "p4"], "description": "Related meeting or general app" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120, "description": "Short summary title" },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1500, "description": "Detailed suggestion or improvement note" },
+        "status": { "type": "string", "enum": ["baru", "ditinjau", "selesai"], "description": "Review/resolution status" },
+        "reply": { "type": "string", "maxLength": 1500, "description": "Teacher response text" },
+        "repliedBy": { "type": "string", "maxLength": 80, "description": "Name of teacher who replied" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["feedbackId", "direction", "studentUid", "studentName", "teacherUid", "classCode", "category", "meetingId", "title", "message", "status", "reply", "repliedBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -145,6 +168,10 @@
     "/classes/{classCode}/members/{studentUid}": {
       "schema": "ClassMember",
       "description": "Per-student attendance, progress, and evaluation recap inside a classroom"
+    },
+    "/feedbacks/{feedbackId}": {
+      "schema": "StudentFeedback",
+      "description": "Student suggestions, material/app improvement reports, and teacher remedial guidance notes"
     }
   }
 }

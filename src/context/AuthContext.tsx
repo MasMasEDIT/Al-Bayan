@@ -33,6 +33,10 @@ import {
   SessionProgressRecord,
   ClassroomRecord,
   ClassMemberRecord,
+  StudentFeedbackRecord,
+  FeedbackCategory,
+  FeedbackMeetingScope,
+  FeedbackStatus,
 } from '../types';
 
 export interface RegisterPayload {
@@ -98,6 +102,9 @@ interface AuthContextType {
   classMembers: ClassMemberRecord[];
   classroomNotice: string | null;
   clearClassroomNotice: () => void;
+  feedbackList: StudentFeedbackRecord[];
+  feedbackNotice: string | null;
+  clearFeedbackNotice: () => void;
   loading: boolean;
   authSubmitting: boolean;
   loginError: string | null;
@@ -154,6 +161,26 @@ interface AuthContextType {
     }
   ) => Promise<{ ok: boolean; error?: string }>;
   removeStudentMember: (studentUid: string) => Promise<{ ok: boolean; error?: string }>;
+  submitStudentFeedback: (payload: {
+    category: FeedbackCategory;
+    meetingId: FeedbackMeetingScope;
+    title: string;
+    message: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  submitTeacherFeedbackForStudent: (payload: {
+    studentUid: string;
+    studentName: string;
+    category: FeedbackCategory;
+    meetingId: FeedbackMeetingScope;
+    title: string;
+    message: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  replyToStudentFeedback: (
+    feedbackId: string,
+    payload: { status: FeedbackStatus; reply: string }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  markFeedbackUnderstood: (feedbackId: string) => Promise<{ ok: boolean; error?: string }>;
+  deleteFeedbackItem: (feedbackId: string) => Promise<{ ok: boolean; error?: string }>;
   recordSessionAttendance: (sessionId: PertemuanId) => Promise<void>;
   toggleSessionStep: (
     sessionId: PertemuanId,
@@ -216,6 +243,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [activeClassCode, setActiveClassCode] = useState<string>('');
   const [classMembers, setClassMembers] = useState<ClassMemberRecord[]>([]);
   const [classroomNotice, setClassroomNotice] = useState<string | null>(null);
+  const [feedbackList, setFeedbackList] = useState<StudentFeedbackRecord[]>([]);
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
@@ -241,6 +270,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearLoginError = () => setLoginError(null);
   const clearClassroomNotice = () => setClassroomNotice(null);
+  const clearFeedbackNotice = () => setFeedbackNotice(null);
+
+  const logNonFatalFeedbackError = (err: unknown, op: OperationType, path: string) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[Feedback Firestore ${op}] ${path}:`, msg);
+    if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+      setFeedbackNotice(
+        'Fitur Saran & Perbaikan menunggu pembaruan aturan keamanan Firestore (firestore.rules) di Firebase Console project al-bayan-cb84f.'
+      );
+    }
+  };
 
   const logNonFatalClassroomError = (err: unknown, op: OperationType, path: string) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -321,6 +361,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setActiveClassCode('');
           setClassMembers([]);
           setClassroomNotice(null);
+          setFeedbackList([]);
+          setFeedbackNotice(null);
         });
       }
       setLoading(false);
@@ -567,6 +609,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => unsubMembers();
   }, [currentUser, userProfile?.role, activeClassCode]);
+
+  // Real-time listener for student & teacher feedback/improvement notes
+  useEffect(() => {
+    if (!currentUser || !userProfile?.role) {
+      setFeedbackList([]);
+      return;
+    }
+
+    const filterField = userProfile.role === 'guru' ? 'teacherUid' : 'studentUid';
+    const feedbackQuery = query(
+      collection(db, 'feedbacks'),
+      where(filterField, '==', currentUser.uid)
+    );
+
+    const toMillis = (val: unknown): number => {
+      if (!val) return Date.now();
+      if (typeof val === 'object' && val !== null && 'toMillis' in val && typeof (val as any).toMillis === 'function') {
+        return (val as any).toMillis();
+      }
+      if (typeof val === 'string') {
+        const parsed = Date.parse(val);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      }
+      return 0;
+    };
+
+    const unsubFeedback = onSnapshot(
+      feedbackQuery,
+      (snapshot) => {
+        const items: StudentFeedbackRecord[] = [];
+        snapshot.forEach((d) => {
+          items.push(d.data() as StudentFeedbackRecord);
+        });
+        items.sort((a, b) => toMillis(b.updatedAt || b.createdAt) - toMillis(a.updatedAt || a.createdAt));
+        setFeedbackNotice(null);
+        startTransition(() => {
+          setFeedbackList(items);
+        });
+      },
+      (error) => {
+        logNonFatalFeedbackError(error, OperationType.LIST, 'feedbacks');
+      }
+    );
+
+    return () => unsubFeedback();
+  }, [currentUser, userProfile?.role]);
 
   // Create new account (Siswa / Guru) via Firebase Email & Password
   const registerWithEmail = async ({
@@ -1385,6 +1473,197 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const submitStudentFeedback = async (payload: {
+    category: FeedbackCategory;
+    meetingId: FeedbackMeetingScope;
+    title: string;
+    message: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || !profile) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+
+    const cleanTitle = payload.title.trim().slice(0, 120);
+    const cleanMessage = payload.message.trim().slice(0, 1500);
+    if (cleanTitle.length < 2) {
+      return { ok: false, error: 'Judul saran minimal 2 karakter.' };
+    }
+    if (cleanMessage.length < 5) {
+      return { ok: false, error: 'Isi saran atau perbaikan minimal 5 karakter.' };
+    }
+
+    const feedbackRef = doc(collection(db, 'feedbacks'));
+    const safeClassCode =
+      joinedClass?.classCode && /^[A-Z0-9]{4,10}$/.test(joinedClass.classCode)
+        ? joinedClass.classCode
+        : '';
+    const safeTeacherUid = safeClassCode && joinedClass?.teacherUid ? joinedClass.teacherUid : '';
+    const safeStudentName = (profile.displayName || 'Siswa').trim().slice(0, 80) || 'Siswa';
+
+    try {
+      await setDoc(feedbackRef, {
+        feedbackId: feedbackRef.id,
+        direction: 'student_to_teacher',
+        studentUid: currentUser.uid,
+        studentName: safeStudentName,
+        teacherUid: safeTeacherUid,
+        classCode: safeClassCode,
+        category: payload.category,
+        meetingId: payload.meetingId,
+        title: cleanTitle,
+        message: cleanMessage,
+        status: 'baru',
+        reply: '',
+        repliedBy: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalFeedbackError(err, OperationType.CREATE, `feedbacks/${feedbackRef.id}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal mengirim karena aturan keamanan Firestore (firestore.rules) belum diperbarui di Firebase Console.'
+          : msg || 'Gagal mengirim saran & perbaikan.',
+      };
+    }
+  };
+
+  const submitTeacherFeedbackForStudent = async (payload: {
+    studentUid: string;
+    studentName: string;
+    category: FeedbackCategory;
+    meetingId: FeedbackMeetingScope;
+    title: string;
+    message: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru' || !activeClassCode) {
+      return { ok: false, error: 'Hanya guru dengan kelas aktif yang dapat mengirim saran ke siswa.' };
+    }
+
+    const cleanTitle = payload.title.trim().slice(0, 120);
+    const cleanMessage = payload.message.trim().slice(0, 1500);
+    const cleanStudentName = payload.studentName.trim().slice(0, 80) || 'Siswa';
+    if (cleanTitle.length < 2) {
+      return { ok: false, error: 'Judul catatan saran minimal 2 karakter.' };
+    }
+    if (cleanMessage.length < 5) {
+      return { ok: false, error: 'Isi saran & perbaikan minimal 5 karakter.' };
+    }
+
+    const feedbackRef = doc(collection(db, 'feedbacks'));
+    try {
+      await setDoc(feedbackRef, {
+        feedbackId: feedbackRef.id,
+        direction: 'teacher_to_student',
+        studentUid: payload.studentUid,
+        studentName: cleanStudentName,
+        teacherUid: currentUser.uid,
+        classCode: activeClassCode,
+        category: payload.category,
+        meetingId: payload.meetingId,
+        title: cleanTitle,
+        message: cleanMessage,
+        status: 'baru',
+        reply: '',
+        repliedBy: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalFeedbackError(err, OperationType.CREATE, `feedbacks/${feedbackRef.id}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal mengirim karena aturan keamanan Firestore (firestore.rules) belum diperbarui di Firebase Console.'
+          : msg || 'Gagal mengirim saran untuk siswa.',
+      };
+    }
+  };
+
+  const replyToStudentFeedback = async (
+    feedbackId: string,
+    payload: { status: FeedbackStatus; reply: string }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru yang dapat menanggapi saran siswa.' };
+    }
+
+    const cleanReply = payload.reply.trim().slice(0, 1500);
+    const teacherName = (profile.displayName || 'Guru Bahasa Arab').trim().slice(0, 80);
+
+    try {
+      await updateDoc(doc(db, 'feedbacks', feedbackId), {
+        status: payload.status,
+        reply: cleanReply,
+        repliedBy: cleanReply ? teacherName : '',
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalFeedbackError(err, OperationType.UPDATE, `feedbacks/${feedbackId}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal memperbarui tanggapan karena aturan Firestore menolak.'
+          : msg || 'Gagal menyimpan tanggapan.',
+      };
+    }
+  };
+
+  const markFeedbackUnderstood = async (
+    feedbackId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+    try {
+      await updateDoc(doc(db, 'feedbacks', feedbackId), {
+        status: 'selesai',
+        updatedAt: serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalFeedbackError(err, OperationType.UPDATE, `feedbacks/${feedbackId}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal menandai selesai karena aturan Firestore menolak.'
+          : msg || 'Gagal memperbarui status saran.',
+      };
+    }
+  };
+
+  const deleteFeedbackItem = async (
+    feedbackId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) {
+      return { ok: false, error: 'Silakan masuk akun terlebih dahulu.' };
+    }
+    try {
+      await deleteDoc(doc(db, 'feedbacks', feedbackId));
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logNonFatalFeedbackError(err, OperationType.DELETE, `feedbacks/${feedbackId}`);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Tidak memiliki izin menghapus catatan ini.'
+          : msg || 'Gagal menghapus catatan saran.',
+      };
+    }
+  };
+
   const writeSessionProgress = async (
     sessionId: PertemuanId,
     nextRecord: SessionProgressRecord
@@ -1551,6 +1830,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         classMembers,
         classroomNotice,
         clearClassroomNotice,
+        feedbackList,
+        feedbackNotice,
+        clearFeedbackNotice,
         loading,
         authSubmitting,
         loginError,
@@ -1573,6 +1855,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updateUserProfile,
         updateStudentMember,
         removeStudentMember,
+        submitStudentFeedback,
+        submitTeacherFeedbackForStudent,
+        replyToStudentFeedback,
+        markFeedbackUnderstood,
+        deleteFeedbackItem,
         recordSessionAttendance,
         toggleSessionStep,
         recordSessionQuizScore,

@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { ClassMemberRecord, PertemuanId } from '../types';
 import { ClassPerformanceSummary } from './ClassPerformanceSummary';
 import { EditStudentModal, DeleteStudentModal } from './StudentManageModals';
+import { StudentFeedbackView } from './StudentFeedbackView';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -31,6 +32,7 @@ import {
   KeyRound,
   Pencil,
   Trash2,
+  MessageSquarePlus,
 } from 'lucide-react';
 
 interface TeacherPortalViewProps {
@@ -78,6 +80,8 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
+  const [preselectedFeedbackStudentUid, setPreselectedFeedbackStudentUid] = useState<string>('');
+  const feedbackSectionRef = React.useRef<HTMLElement | null>(null);
 
   // AI Exam Generator State for Teachers
   const [examTopic, setExamTopic] = useState<string>(
@@ -1288,6 +1292,18 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                           <button
                             type="button"
                             onClick={() => {
+                              setPreselectedFeedbackStudentUid(member.studentUid);
+                              feedbackSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }}
+                            title={`Kirim saran & perbaikan ke ${member.displayName}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-[11px] transition-colors cursor-pointer"
+                          >
+                            <MessageSquarePlus className="w-3 h-3" />
+                            <span>Saran</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
                               setStudentActionMsg(null);
                               setEditingMember(member);
                             }}
@@ -1355,7 +1371,31 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
         )}
       </section>
 
-      {/* ==================== 4. SILABUS & ATP 4 MAHARAH ==================== */}
+      {/* ==================== 4. SARAN & PERBAIKAN SISWA ==================== */}
+      <section
+        ref={feedbackSectionRef}
+        className="bg-slate-50/70 rounded-3xl p-5 sm:p-6 border border-slate-200 space-y-4 print:hidden"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <div>
+            <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <MessageSquarePlus className="w-5 h-5 text-sky-700" />
+              <span>Saran &amp; Perbaikan untuk Siswa</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Kirim catatan arahan belajar langsung ke akun siswa atau tanggapi masukan yang dikirim siswa.
+            </p>
+          </div>
+        </div>
+
+        <StudentFeedbackView
+          embeddedInTeacher
+          preselectedStudentUid={preselectedFeedbackStudentUid}
+          onClearPreselectedStudent={() => setPreselectedFeedbackStudentUid('')}
+        />
+      </section>
+
+      {/* ==================== 5. SILABUS & ATP 4 MAHARAH ==================== */}
       <div>
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 className="font-display text-base font-bold text-slate-900 flex items-center gap-2">

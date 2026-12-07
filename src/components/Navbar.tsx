@@ -16,6 +16,7 @@ import {
   BookOpen,
   Compass,
   Pencil,
+  MessageSquarePlus,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -31,10 +32,21 @@ export const Navbar: React.FC<NavbarProps> = ({
   onStartTour,
   onOpenProfile,
 }) => {
-  const { currentUser, userProfile, activeClassCode, logout, isStudentPreview, setStudentPreview } = useAuth();
+  const {
+    currentUser,
+    userProfile,
+    activeClassCode,
+    feedbackList,
+    logout,
+    isStudentPreview,
+    setStudentPreview,
+  } = useAuth();
   const isActualGuru = userProfile?.role === 'guru';
   const isGuru = isActualGuru && !isStudentPreview;
   const homeTab = isGuru ? 'teacher' : 'dashboard';
+  const unreadTeacherNotes = !isGuru
+    ? feedbackList.filter((f) => f.direction === 'teacher_to_student' && f.status !== 'selesai').length
+    : 0;
 
   const topLinks = isGuru
     ? [
@@ -50,6 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         { id: 'tutor', label: 'Ustadz AI', icon: BotMessageSquare },
         { id: 'quiz', label: 'Kuis', icon: Award },
         { id: 'saved', label: 'Kamus', icon: Bookmark },
+        { id: 'feedback', label: 'Saran', icon: MessageSquarePlus, badge: unreadTeacherNotes },
       ];
 
   const handleExitStudentPreview = () => {
@@ -105,6 +118,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <Icon className="w-3.5 h-3.5" />
                   <span>{link.label}</span>
+                  {'badge' in link && typeof link.badge === 'number' && link.badge > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold tabular-nums">
+                      {link.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}

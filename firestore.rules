@@ -176,6 +176,38 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidFeedback(data, feedbackId) {
+      return data.keys().hasAll([
+          'feedbackId', 'direction', 'studentUid', 'studentName', 'teacherUid', 'classCode',
+          'category', 'meetingId', 'title', 'message', 'status', 'reply', 'repliedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'feedbackId', 'direction', 'studentUid', 'studentName', 'teacherUid', 'classCode',
+          'category', 'meetingId', 'title', 'message', 'status', 'reply', 'repliedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.feedbackId is string && data.feedbackId == feedbackId && isValidId(data.feedbackId) &&
+        data.direction in ['student_to_teacher', 'teacher_to_student'] &&
+        isValidId(data.studentUid) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        data.teacherUid is string && data.teacherUid.size() <= 128 &&
+        (data.teacherUid == '' || data.teacherUid.matches('^[a-zA-Z0-9_\\-]+$')) &&
+        data.classCode is string && data.classCode.size() <= 10 && data.classCode.matches('^[A-Z0-9]*$') &&
+        data.category in [
+          'materi', 'audio_media', 'kuis_evaluasi', 'tampilan_bug',
+          'saran_fitur', 'perbaikan_nilai', 'catatan_belajar'
+        ] &&
+        data.meetingId in ['general', 'p1', 'p2', 'p3', 'p4'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.status in ['baru', 'ditinjau', 'selesai'] &&
+        data.reply is string && data.reply.size() <= 1500 &&
+        data.repliedBy is string && data.repliedBy.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ==================== USER PRIVATE DATA (PII ISOLATED) ====================
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
@@ -279,6 +311,89 @@ service cloud.firestore {
         allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(studentUid) &&
           (request.auth.uid == studentUid || existing().teacherUid == request.auth.uid);
       }
+    }
+
+    // ==================== STUDENT FEEDBACK & IMPROVEMENT NOTES ====================
+    match /feedbacks/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) &&
+        (existing().studentUid == request.auth.uid ||
+          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid));
+
+      allow list: if isSignedIn() &&
+        (existing().studentUid == request.auth.uid ||
+          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid));
+
+      allow create: if isSignedIn() && isValidId(feedbackId) &&
+        isValidFeedback(incoming(), feedbackId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().reply == '' &&
+        incoming().repliedBy == '' &&
+        incoming().status == 'baru' &&
+        (
+          (
+            incoming().direction == 'student_to_teacher' &&
+            incoming().studentUid == request.auth.uid &&
+            (
+              (incoming().classCode == '' && incoming().teacherUid == '') ||
+              (
+                isValidClassCode(incoming().classCode) &&
+                exists(/databases/$(database)/documents/classes/$(incoming().classCode)) &&
+                incoming().teacherUid == get(/databases/$(database)/documents/classes/$(incoming().classCode)).data.teacherUid
+              )
+            )
+          ) ||
+          (
+            incoming().direction == 'teacher_to_student' &&
+            incoming().teacherUid == request.auth.uid &&
+            isValidClassCode(incoming().classCode) &&
+            exists(/databases/$(database)/documents/classes/$(incoming().classCode)) &&
+            get(/databases/$(database)/documents/classes/$(incoming().classCode)).data.teacherUid == request.auth.uid &&
+            exists(/databases/$(database)/documents/classes/$(incoming().classCode)/members/$(incoming().studentUid))
+          )
+        );
+
+      allow update: if isSignedIn() && isValidId(feedbackId) &&
+        isValidFeedback(incoming(), feedbackId) &&
+        incoming().feedbackId == existing().feedbackId &&
+        incoming().direction == existing().direction &&
+        incoming().studentUid == existing().studentUid &&
+        incoming().teacherUid == existing().teacherUid &&
+        incoming().classCode == existing().classCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            existing().studentUid == request.auth.uid &&
+            existing().direction == 'student_to_teacher' &&
+            existing().status == 'baru' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'meetingId', 'title', 'message', 'updatedAt'])
+          ) ||
+          (
+            existing().studentUid == request.auth.uid &&
+            existing().direction == 'teacher_to_student' &&
+            incoming().status == 'selesai' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().teacherUid != '' &&
+            existing().teacherUid == request.auth.uid &&
+            existing().direction == 'student_to_teacher' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reply', 'repliedBy', 'updatedAt'])
+          ) ||
+          (
+            existing().teacherUid != '' &&
+            existing().teacherUid == request.auth.uid &&
+            existing().direction == 'teacher_to_student' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'meetingId', 'title', 'message', 'status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(feedbackId) &&
+        (
+          (existing().studentUid == request.auth.uid && existing().direction == 'student_to_teacher') ||
+          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid)
+        );
     }
   }
 }

@@ -36,6 +36,7 @@ import {
   LogOut,
   Loader2,
   Pencil,
+  MessageSquarePlus,
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -67,9 +68,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     joinClassByCode,
     leaveJoinedClass,
     classroomNotice,
+    feedbackList,
     isStudentPreview,
   } = useAuth();
   const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
+  const unreadTeacherFeedbackCount = !isGuru
+    ? feedbackList.filter((f) => f.direction === 'teacher_to_student' && f.status !== 'selesai').length
+    : 0;
   const activeTeacherClass = teacherClasses.find((c) => c.classCode === activeClassCode) || null;
   const teacherAvgScore = (() => {
     const keys: PertemuanId[] = ['p1', 'p2', 'p3', 'p4'];
@@ -288,6 +293,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       desc: 'Daftar kosakata favorit pribadi yang tersimpan di Firestore.',
       icon: Bookmark,
       tone: 'bg-amber-50 text-amber-800',
+    },
+    {
+      id: 'feedback',
+      category: 'ai' as const,
+      title: 'Saran & Perbaikan',
+      subtitle: unreadTeacherFeedbackCount > 0 ? `${unreadTeacherFeedbackCount} Catatan Guru` : 'Masukan & Evaluasi',
+      desc: isGuru
+        ? 'Kirim arahan belajar untuk siswa dan tinjau masukan siswa.'
+        : 'Lihat saran belajar P1–P4, catatan guru & kirim masukan materi.',
+      icon: MessageSquarePlus,
+      tone: 'bg-sky-50 text-sky-800',
     },
     ...(isGuru
       ? [
@@ -629,6 +645,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 studentName={userProfile?.displayName}
                 onOpenMeeting={onOpenMeeting}
               />
+
+              {/* Student Feedback & Improvement Quick Banner */}
+              <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                    <MessageSquarePlus className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display font-extrabold text-base text-slate-900">
+                        Saran &amp; Perbaikan Belajar Siswa
+                      </h3>
+                      {unreadTeacherFeedbackCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-extrabold tabular-nums">
+                          {unreadTeacherFeedbackCount} Catatan Baru dari Guru
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Cek rekomendasi perbaikan materi P1–P4, baca catatan guru, atau sampaikan saran untuk perbaikan pembelajaran.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('feedback')}
+                  className="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                >
+                  <span>Buka Saran &amp; Perbaikan</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </>
         )}

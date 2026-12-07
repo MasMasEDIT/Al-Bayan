@@ -54,6 +54,39 @@ export interface ClassMemberRecord {
   updatedAt?: unknown;
 }
 
+export type FeedbackDirection = 'student_to_teacher' | 'teacher_to_student';
+
+export type FeedbackCategory =
+  | 'materi'
+  | 'audio_media'
+  | 'kuis_evaluasi'
+  | 'tampilan_bug'
+  | 'saran_fitur'
+  | 'perbaikan_nilai'
+  | 'catatan_belajar';
+
+export type FeedbackMeetingScope = 'general' | PertemuanId;
+
+export type FeedbackStatus = 'baru' | 'ditinjau' | 'selesai';
+
+export interface StudentFeedbackRecord {
+  feedbackId: string;
+  direction: FeedbackDirection;
+  studentUid: string;
+  studentName: string;
+  teacherUid: string;
+  classCode: string;
+  category: FeedbackCategory;
+  meetingId: FeedbackMeetingScope;
+  title: string;
+  message: string;
+  status: FeedbackStatus;
+  reply: string;
+  repliedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface PresentationSlide {
   id: string;
   stepLabel: string;
