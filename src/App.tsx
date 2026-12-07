@@ -92,7 +92,7 @@ const getModuleLabel = (tab: string, isGuru: boolean): string => {
     quiz: isGuru ? 'Bank Soal & Simulasi Kuis' : 'Ujian & Kuis Evaluasi',
     tutor: 'Tutor Ustadz Al-Bayan AI',
     saved: 'Kamus Pribadi Saya',
-    feedback: 'Saran & Perbaikan',
+    feedback: 'Saran & Kritik Web',
     teacher: 'Dashboard Guru & Rekap Kelas',
   };
   return labels[tab] || 'Modul Belajar';

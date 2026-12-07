@@ -62,7 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         { id: 'tutor', label: 'Ustadz AI', icon: BotMessageSquare },
         { id: 'quiz', label: 'Kuis', icon: Award },
         { id: 'saved', label: 'Kamus', icon: Bookmark },
-        { id: 'feedback', label: 'Saran', icon: MessageSquarePlus, badge: unreadTeacherNotes },
+        { id: 'feedback', label: 'Saran Web', icon: MessageSquarePlus, badge: unreadTeacherNotes },
       ];
 
   const handleExitStudentPreview = () => {

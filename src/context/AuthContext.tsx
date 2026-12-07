@@ -166,6 +166,7 @@ interface AuthContextType {
     meetingId: FeedbackMeetingScope;
     title: string;
     message: string;
+    rating: number;
   }) => Promise<{ ok: boolean; error?: string }>;
   submitTeacherFeedbackForStudent: (payload: {
     studentUid: string;
@@ -610,22 +611,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubMembers();
   }, [currentUser, userProfile?.role, activeClassCode]);
 
-  // Real-time listener for student & teacher feedback/improvement notes
+  // Real-time listener for student web feedback/critiques and teacher notes
   useEffect(() => {
     if (!currentUser || !userProfile?.role) {
       setFeedbackList([]);
       return;
     }
 
-    const filterField = userProfile.role === 'guru' ? 'teacherUid' : 'studentUid';
-    const feedbackQuery = query(
-      collection(db, 'feedbacks'),
-      where(filterField, '==', currentUser.uid)
-    );
-
     const toMillis = (val: unknown): number => {
       if (!val) return Date.now();
-      if (typeof val === 'object' && val !== null && 'toMillis' in val && typeof (val as any).toMillis === 'function') {
+      if (
+        typeof val === 'object' &&
+        val !== null &&
+        'toMillis' in val &&
+        typeof (val as any).toMillis === 'function'
+      ) {
         return (val as any).toMillis();
       }
       if (typeof val === 'string') {
@@ -635,14 +635,72 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return 0;
     };
 
+    if (userProfile.role === 'guru') {
+      const webInboxMap = new Map<string, StudentFeedbackRecord>();
+      const teacherOwnedMap = new Map<string, StudentFeedbackRecord>();
+
+      const emitMerged = () => {
+        const merged = new Map<string, StudentFeedbackRecord>();
+        webInboxMap.forEach((v, k) => merged.set(k, v));
+        teacherOwnedMap.forEach((v, k) => merged.set(k, v));
+        const items = Array.from(merged.values()).sort(
+          (a, b) => toMillis(b.updatedAt || b.createdAt) - toMillis(a.updatedAt || a.createdAt)
+        );
+        setFeedbackNotice(null);
+        startTransition(() => {
+          setFeedbackList(items);
+        });
+      };
+
+      const unsubWebInbox = onSnapshot(
+        query(collection(db, 'feedbacks'), where('direction', '==', 'student_to_teacher')),
+        (snapshot) => {
+          webInboxMap.clear();
+          snapshot.forEach((d) => {
+            webInboxMap.set(d.id, d.data() as StudentFeedbackRecord);
+          });
+          emitMerged();
+        },
+        (error) => {
+          logNonFatalFeedbackError(error, OperationType.LIST, 'feedbacks');
+        }
+      );
+
+      const unsubTeacherOwned = onSnapshot(
+        query(collection(db, 'feedbacks'), where('teacherUid', '==', currentUser.uid)),
+        (snapshot) => {
+          teacherOwnedMap.clear();
+          snapshot.forEach((d) => {
+            teacherOwnedMap.set(d.id, d.data() as StudentFeedbackRecord);
+          });
+          emitMerged();
+        },
+        (error) => {
+          logNonFatalFeedbackError(error, OperationType.LIST, 'feedbacks');
+        }
+      );
+
+      return () => {
+        unsubWebInbox();
+        unsubTeacherOwned();
+      };
+    }
+
+    const studentQuery = query(
+      collection(db, 'feedbacks'),
+      where('studentUid', '==', currentUser.uid)
+    );
+
     const unsubFeedback = onSnapshot(
-      feedbackQuery,
+      studentQuery,
       (snapshot) => {
         const items: StudentFeedbackRecord[] = [];
         snapshot.forEach((d) => {
           items.push(d.data() as StudentFeedbackRecord);
         });
-        items.sort((a, b) => toMillis(b.updatedAt || b.createdAt) - toMillis(a.updatedAt || a.createdAt));
+        items.sort(
+          (a, b) => toMillis(b.updatedAt || b.createdAt) - toMillis(a.updatedAt || a.createdAt)
+        );
         setFeedbackNotice(null);
         startTransition(() => {
           setFeedbackList(items);
@@ -1478,6 +1536,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     meetingId: FeedbackMeetingScope;
     title: string;
     message: string;
+    rating: number;
   }): Promise<{ ok: boolean; error?: string }> => {
     const profile = userProfileRef.current || userProfile;
     if (!currentUser || !profile) {
@@ -1486,11 +1545,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const cleanTitle = payload.title.trim().slice(0, 120);
     const cleanMessage = payload.message.trim().slice(0, 1500);
+    const safeRating = Math.max(1, Math.min(5, Math.round(payload.rating || 5)));
     if (cleanTitle.length < 2) {
-      return { ok: false, error: 'Judul saran minimal 2 karakter.' };
+      return { ok: false, error: 'Judul saran atau kritik minimal 2 karakter.' };
     }
     if (cleanMessage.length < 5) {
-      return { ok: false, error: 'Isi saran atau perbaikan minimal 5 karakter.' };
+      return { ok: false, error: 'Isi saran atau kritik minimal 5 karakter.' };
     }
 
     const feedbackRef = doc(collection(db, 'feedbacks'));
@@ -1513,6 +1573,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         meetingId: payload.meetingId,
         title: cleanTitle,
         message: cleanMessage,
+        rating: safeRating,
         status: 'baru',
         reply: '',
         repliedBy: '',
@@ -1527,7 +1588,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ok: false,
         error: msg.toLowerCase().includes('permission')
           ? 'Gagal mengirim karena aturan keamanan Firestore (firestore.rules) belum diperbarui di Firebase Console.'
-          : msg || 'Gagal mengirim saran & perbaikan.',
+          : msg || 'Gagal mengirim saran & kritik.',
       };
     }
   };
@@ -1568,6 +1629,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         meetingId: payload.meetingId,
         title: cleanTitle,
         message: cleanMessage,
+        rating: 0,
         status: 'baru',
         reply: '',
         repliedBy: '',

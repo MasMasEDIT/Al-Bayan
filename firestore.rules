@@ -176,15 +176,21 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isGuruUser() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'guru';
+    }
+
     function isValidFeedback(data, feedbackId) {
       return data.keys().hasAll([
           'feedbackId', 'direction', 'studentUid', 'studentName', 'teacherUid', 'classCode',
-          'category', 'meetingId', 'title', 'message', 'status', 'reply', 'repliedBy',
+          'category', 'meetingId', 'title', 'message', 'rating', 'status', 'reply', 'repliedBy',
           'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
           'feedbackId', 'direction', 'studentUid', 'studentName', 'teacherUid', 'classCode',
-          'category', 'meetingId', 'title', 'message', 'status', 'reply', 'repliedBy',
+          'category', 'meetingId', 'title', 'message', 'rating', 'status', 'reply', 'repliedBy',
           'createdAt', 'updatedAt'
         ]) &&
         data.feedbackId is string && data.feedbackId == feedbackId && isValidId(data.feedbackId) &&
@@ -201,6 +207,7 @@ service cloud.firestore {
         data.meetingId in ['general', 'p1', 'p2', 'p3', 'p4'] &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
         data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
         data.status in ['baru', 'ditinjau', 'selesai'] &&
         data.reply is string && data.reply.size() <= 1500 &&
         data.repliedBy is string && data.repliedBy.size() <= 80 &&
@@ -313,15 +320,21 @@ service cloud.firestore {
       }
     }
 
-    // ==================== STUDENT FEEDBACK & IMPROVEMENT NOTES ====================
+    // ==================== STUDENT FEEDBACK & WEB IMPROVEMENT ====================
     match /feedbacks/{feedbackId} {
       allow get: if isSignedIn() && isValidId(feedbackId) &&
-        (existing().studentUid == request.auth.uid ||
-          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid));
+        (
+          existing().studentUid == request.auth.uid ||
+          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid) ||
+          (existing().direction == 'student_to_teacher' && isGuruUser())
+        );
 
       allow list: if isSignedIn() &&
-        (existing().studentUid == request.auth.uid ||
-          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid));
+        (
+          existing().studentUid == request.auth.uid ||
+          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid) ||
+          (existing().direction == 'student_to_teacher' && isGuruUser())
+        );
 
       allow create: if isSignedIn() && isValidId(feedbackId) &&
         isValidFeedback(incoming(), feedbackId) &&
@@ -334,6 +347,7 @@ service cloud.firestore {
           (
             incoming().direction == 'student_to_teacher' &&
             incoming().studentUid == request.auth.uid &&
+            incoming().rating >= 1 &&
             (
               (incoming().classCode == '' && incoming().teacherUid == '') ||
               (
@@ -367,7 +381,8 @@ service cloud.firestore {
             existing().studentUid == request.auth.uid &&
             existing().direction == 'student_to_teacher' &&
             existing().status == 'baru' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'meetingId', 'title', 'message', 'updatedAt'])
+            incoming().rating >= 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'meetingId', 'title', 'message', 'rating', 'updatedAt'])
           ) ||
           (
             existing().studentUid == request.auth.uid &&
@@ -376,9 +391,8 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           ) ||
           (
-            existing().teacherUid != '' &&
-            existing().teacherUid == request.auth.uid &&
             existing().direction == 'student_to_teacher' &&
+            ((existing().teacherUid != '' && existing().teacherUid == request.auth.uid) || isGuruUser()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reply', 'repliedBy', 'updatedAt'])
           ) ||
           (
@@ -392,7 +406,8 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(feedbackId) &&
         (
           (existing().studentUid == request.auth.uid && existing().direction == 'student_to_teacher') ||
-          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid)
+          (existing().teacherUid != '' && existing().teacherUid == request.auth.uid) ||
+          (existing().direction == 'student_to_teacher' && isGuruUser())
         );
     }
   }

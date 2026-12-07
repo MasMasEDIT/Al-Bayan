@@ -1371,7 +1371,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
         )}
       </section>
 
-      {/* ==================== 4. SARAN & PERBAIKAN SISWA ==================== */}
+      {/* ==================== 4. KOTAK SARAN & KRITIK SISWA (PENGEMBANGAN WEB) ==================== */}
       <section
         ref={feedbackSectionRef}
         className="bg-slate-50/70 rounded-3xl p-5 sm:p-6 border border-slate-200 space-y-4 print:hidden"
@@ -1380,10 +1380,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           <div>
             <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
               <MessageSquarePlus className="w-5 h-5 text-sky-700" />
-              <span>Saran &amp; Perbaikan untuk Siswa</span>
+              <span>Kotak Saran &amp; Kritik Siswa (Pengembangan Web)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Kirim catatan arahan belajar langsung ke akun siswa atau tanggapi masukan yang dikirim siswa.
+              Pantau rating, kritik, dan saran fitur dari siswa untuk perbaikan web ini, atau kirimkan catatan belajar ke siswa.
             </p>
           </div>
         </div>

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { MEETINGS_CURRICULUM } from '../data/meetingsData';
 import {
   FeedbackCategory,
   FeedbackMeetingScope,
@@ -11,17 +10,15 @@ import {
 import {
   MessageSquarePlus,
   Send,
-  CheckCircle2,
   Clock,
-  Sparkles,
   AlertCircle,
   Trash2,
   GraduationCap,
   BookOpenCheck,
-  ArrowRight,
   Loader2,
   Inbox,
   Check,
+  Star,
 } from 'lucide-react';
 
 interface StudentFeedbackViewProps {
@@ -32,21 +29,29 @@ interface StudentFeedbackViewProps {
 }
 
 const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
-  materi: 'Materi Buku Ajar',
-  audio_media: 'Audio & Media Belajar',
-  kuis_evaluasi: 'Kuis & Evaluasi',
-  perbaikan_nilai: 'Perbaikan Nilai / Tugas',
-  catatan_belajar: 'Catatan Belajar',
-  tampilan_bug: 'Tampilan & Kendala Teknis',
+  tampilan_bug: 'Tampilan & Navigasi / Bug',
   saran_fitur: 'Usulan Fitur Baru',
+  materi: 'Materi & Teks Arab',
+  audio_media: 'Audio, Gambar & Video',
+  kuis_evaluasi: 'Kuis, Game & Evaluasi',
+  perbaikan_nilai: 'Kendala Nilai / Tugas',
+  catatan_belajar: 'Catatan Belajar',
 };
 
 const MEETING_LABELS: Record<FeedbackMeetingScope, string> = {
-  general: 'Umum / Aplikasi',
+  general: 'Seluruh Web / Umum',
   p1: "Pertemuan 1 (Istima')",
   p2: 'Pertemuan 2 (Kalam)',
   p3: "Pertemuan 3 (Qira'ah)",
   p4: 'Pertemuan 4 (Kitabah)',
+};
+
+const RATING_LABELS: Record<number, string> = {
+  1: 'Sangat Perlu Perbaikan',
+  2: 'Kurang Memuaskan',
+  3: 'Cukup Baik',
+  4: 'Baik',
+  5: 'Sangat Baik',
 };
 
 const STATUS_META: Record<
@@ -54,17 +59,17 @@ const STATUS_META: Record<
   { label: string; className: string; studentNoteLabel: string }
 > = {
   baru: {
-    label: 'Baru',
+    label: 'Baru Masuk',
     className: 'bg-amber-50 text-amber-900 border-amber-200',
     studentNoteLabel: 'Perlu Dibaca',
   },
   ditinjau: {
-    label: 'Ditinjau',
+    label: 'Sedang Ditinjau',
     className: 'bg-sky-50 text-sky-900 border-sky-200',
     studentNoteLabel: 'Ditinjau',
   },
   selesai: {
-    label: 'Selesai',
+    label: 'Sudah Diperbaiki',
     className: 'bg-emerald-50 text-emerald-900 border-emerald-200',
     studentNoteLabel: 'Sudah Dipahami',
   },
@@ -96,8 +101,26 @@ function formatFeedbackTime(val: unknown): string {
   }
 }
 
+const StarDisplay: React.FC<{ value: number }> = ({ value }) => {
+  if (!value || value < 1) return null;
+  return (
+    <span
+      className="inline-flex items-center gap-0.5 text-amber-500"
+      title={`Penilaian web: ${value}/5`}
+    >
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          className={`w-3.5 h-3.5 ${
+            star <= value ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+          }`}
+        />
+      ))}
+    </span>
+  );
+};
+
 export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
-  onOpenMeeting,
   embeddedInTeacher = false,
   preselectedStudentUid = '',
   onClearPreselectedStudent,
@@ -108,7 +131,6 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
     joinedClass,
     classMembers,
     activeClassCode,
-    sessionProgressMap,
     feedbackList,
     feedbackNotice,
     submitStudentFeedback,
@@ -120,8 +142,9 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
 
   const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
 
-  // Student submission form state
-  const [studentCategory, setStudentCategory] = useState<FeedbackCategory>('materi');
+  // Student Web Feedback & Critique form state
+  const [studentRating, setStudentRating] = useState<number>(5);
+  const [studentCategory, setStudentCategory] = useState<FeedbackCategory>('saran_fitur');
   const [studentMeeting, setStudentMeeting] = useState<FeedbackMeetingScope>('general');
   const [studentTitle, setStudentTitle] = useState<string>('');
   const [studentMessage, setStudentMessage] = useState<string>('');
@@ -130,6 +153,9 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
+
+  // Teacher sub-view toggle: web feedback inbox vs sending student guidance
+  const [teacherModeTab, setTeacherModeTab] = useState<'web_inbox' | 'send_note'>('web_inbox');
 
   // Teacher -> Student guidance form state
   const [targetStudentUid, setTargetStudentUid] = useState<string>('');
@@ -151,10 +177,11 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
   const [teacherInboxFilter, setTeacherInboxFilter] = useState<'all' | FeedbackStatus>('all');
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
-  // Sync preselected student from TeacherPortalView row click
+  // Automatically switch to 'send_note' if teacher clicked "Saran" on a student row
   useEffect(() => {
     if (preselectedStudentUid) {
       setTargetStudentUid(preselectedStudentUid);
+      setTeacherModeTab('send_note');
     } else if (!targetStudentUid && classMembers.length > 0) {
       setTargetStudentUid(classMembers[0].studentUid);
     }
@@ -175,63 +202,16 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
     return studentSubmittedList.filter((f) => f.status === teacherInboxFilter);
   }, [studentSubmittedList, teacherInboxFilter]);
 
-  // Rule-based deterministic study improvement tips for students (no LLM calls)
-  const studyRecommendations = useMemo(() => {
-    const tips: {
-      meetingId: PertemuanId;
-      meetingNumber: number;
-      maharahLabel: string;
-      statusTag: string;
-      tone: 'amber' | 'sky';
-      advice: string;
-      actionLabel: string;
-    }[] = [];
-
-    const remedialMap: Record<PertemuanId, string> = {
-      p1: "Ulangi pemutaran audio Mufrodat Al-'Umrah dan simak ulang teks Istima' sebelum mengulang evaluasi.",
-      p2: 'Latih kembali dialog Hiwar Salim & Jamil serta deskripsi lisan 4 Kartu Gambar sebelum mengulang evaluasi.',
-      p3: "Baca perlahan 4 teks Qira'ah berharakat, periksa uji Benar/Salah (صحيح/خطأ), lalu coba lagi kuis P3.",
-      p4: "Gunakan Simulator Anwa'ul Khabar dan latihan menyusun kalimat Mubtada-Khabar sebelum mengulang evaluasi.",
-    };
-
-    MEETINGS_CURRICULUM.forEach((m) => {
-      const rec = sessionProgressMap[m.id];
-      const stepsCount = rec?.completedSteps?.length || 0;
-      if (rec?.quizTaken && rec.quizScore < 75) {
-        tips.push({
-          meetingId: m.id,
-          meetingNumber: m.meetingNumber,
-          maharahLabel: m.maharahLabel,
-          statusTag: `Nilai ${rec.quizScore}/100 · Perlu Penguatan`,
-          tone: 'amber',
-          advice: remedialMap[m.id],
-          actionLabel: `Perbaiki P${m.meetingNumber}`,
-        });
-      } else if (rec?.attended && !rec.quizTaken) {
-        tips.push({
-          meetingId: m.id,
-          meetingNumber: m.meetingNumber,
-          maharahLabel: m.maharahLabel,
-          statusTag: `${stepsCount}/4 Langkah · Evaluasi Belum`,
-          tone: 'sky',
-          advice: `Selesaikan langkah tersisa di Pertemuan ${m.meetingNumber} lalu kerjakan kuis evaluasi agar nilai tercatat.`,
-          actionLabel: `Lanjutkan P${m.meetingNumber}`,
-        });
-      } else if (!rec?.attended) {
-        tips.push({
-          meetingId: m.id,
-          meetingNumber: m.meetingNumber,
-          maharahLabel: m.maharahLabel,
-          statusTag: 'Belum Dimulai',
-          tone: 'sky',
-          advice: `Buka Pertemuan ${m.meetingNumber} (${m.pagesRef}) untuk mencatat presensi otomatis dan mempelajari materinya.`,
-          actionLabel: `Buka P${m.meetingNumber}`,
-        });
-      }
-    });
-
-    return tips;
-  }, [sessionProgressMap]);
+  const webFeedbackStats = useMemo(() => {
+    const total = studentSubmittedList.length;
+    const rated = studentSubmittedList.filter((f) => typeof f.rating === 'number' && f.rating >= 1);
+    const avg =
+      rated.length > 0
+        ? (rated.reduce((acc, cur) => acc + cur.rating, 0) / rated.length).toFixed(1)
+        : '-';
+    const done = studentSubmittedList.filter((f) => f.status === 'selesai').length;
+    return { total, avg, done };
+  }, [studentSubmittedList]);
 
   const handleStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,20 +223,20 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
         meetingId: studentMeeting,
         title: studentTitle,
         message: studentMessage,
+        rating: studentRating,
       });
       if (res.ok) {
         setStudentTitle('');
         setStudentMessage('');
+        setStudentRating(5);
         setStudentFeedbackBanner({
           type: 'ok',
-          text: joinedClass
-            ? `Saran & perbaikan berhasil dikirim ke ${joinedClass.teacherName} (${joinedClass.classCode}).`
-            : 'Saran & perbaikan berhasil disimpan pada riwayat Anda.',
+          text: 'Terima kasih! Saran & kritik Anda untuk pengembangan web Al-Bayan berhasil dikirim.',
         });
       } else {
         setStudentFeedbackBanner({
           type: 'err',
-          text: res.error || 'Gagal mengirim saran.',
+          text: res.error || 'Gagal mengirim saran & kritik.',
         });
       }
     } finally {
@@ -292,7 +272,7 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
         onClearPreselectedStudent?.();
         setTeacherFormBanner({
           type: 'ok',
-          text: `Catatan saran & perbaikan berhasil dikirim ke ${chosen.displayName}.`,
+          text: `Catatan arahan belajar berhasil dikirim ke ${chosen.displayName}.`,
         });
       } else {
         setTeacherFormBanner({
@@ -365,7 +345,7 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
   };
 
   return (
-    <div className={embeddedInTeacher ? 'space-y-6' : 'space-y-7 max-w-6xl mx-auto pb-12'}>
+    <div className={embeddedInTeacher ? 'space-y-5' : 'space-y-7 max-w-6xl mx-auto pb-12'}>
       {!embeddedInTeacher && (
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#07172b] via-[#0b2b4d] to-[#07172b] text-white p-6 sm:p-8 border border-amber-500/30 shadow-xl">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -373,18 +353,18 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-400/30">
                 <MessageSquarePlus className="w-3.5 h-3.5" />
                 <span>
-                  {isGuru ? 'Pusat Saran & Evaluasi Siswa' : 'Saran & Perbaikan Belajar Siswa'}
+                  {isGuru ? 'Kotak Saran & Kritik Web' : 'Kotak Saran & Kritik Pengembangan Web'}
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
                 {isGuru
-                  ? 'Beri Masukan & Tanggapi Saran Siswa'
-                  : 'Saran, Perbaikan Materi & Arahan Guru'}
+                  ? 'Saran & Kritik Siswa untuk Perkembangan Web'
+                  : 'Beri Saran & Kritik untuk Web Al-Bayan'}
               </h1>
               <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
                 {isGuru
-                  ? 'Kirimkan catatan perbaikan belajar langsung ke akun siswa dan tinjau masukan siswa terkait materi atau evaluasi.'
-                  : 'Lihat rekomendasi perbaikan belajar P1–P4, baca catatan pembimbingan dari guru, atau kirimkan saran perbaikan materi dan aplikasi.'}
+                  ? 'Pantau penilaian, kritik membangun, laporan kendala, dan usulan fitur dari siswa untuk pengembangan web pembelajaran Al-Bayan.'
+                  : 'Suara Anda membantu kami menyempurnakan web Al-Bayan. Sampaikan saran fitur baru, kritik tampilan, perbaikan materi, atau kendala yang Anda temui.'}
               </p>
             </div>
           </div>
@@ -398,104 +378,259 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
         </div>
       )}
 
-      {/* ==================== STUDENT VIEW ==================== */}
+      {/* ==================== STUDENT VIEW: WEB FEEDBACK & CRITIQUE ==================== */}
       {!isGuru ? (
         <div className="space-y-6">
-          {/* 1. Automatic Study Improvement Recommendations (P1–P4) */}
-          <section className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          {/* Primary Section: Submit Website Critique/Suggestion + My Submission History */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form
+              onSubmit={handleStudentSubmit}
+              className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4"
+            >
               <div>
                 <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-amber-600" />
-                  <span>Rekomendasi Perbaikan Belajar (Pertemuan 1–4)</span>
+                  <MessageSquarePlus className="w-5 h-5 text-sky-700" />
+                  <span>Tulis Saran &amp; Kritik Web</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Saran fokus belajar otomatis berdasarkan capaian presensi, langkah, dan nilai evaluasi Anda.
+                  Masukan Anda membantu tim pengembang &amp; guru menyempurnakan aplikasi ini.
                 </p>
               </div>
-            </div>
 
-            {studyRecommendations.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+              {studentFeedbackBanner && (
+                <div
+                  className={`p-3 rounded-xl border text-xs font-medium ${
+                    studentFeedbackBanner.type === 'ok'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}
+                >
+                  {studentFeedbackBanner.text}
+                </div>
+              )}
+
+              {/* Interactive 1-5 Star Rating for Website Experience */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-800">Penilaian Pengalaman Web</span>
+                  <span className="font-bold text-amber-700 tabular-nums">
+                    {studentRating}/5 · {RATING_LABELS[studentRating]}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5" role="group" aria-label="Beri rating 1 sampai 5 bintang">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setStudentRating(star)}
+                      title={`${star} Bintang — ${RATING_LABELS[star]}`}
+                      className="p-1.5 rounded-lg hover:bg-amber-100/70 transition-colors cursor-pointer"
+                    >
+                      <Star
+                        className={`w-6 h-6 transition-colors ${
+                          star <= studentRating
+                            ? 'fill-amber-400 text-amber-500'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <p className="font-bold text-sm text-emerald-950">
-                    Seluruh Pertemuan 1–4 Sudah Tuntas di Atas Target!
-                  </p>
-                  <p className="text-xs text-emerald-800 mt-0.5">
-                    Anda telah mengikuti semua pertemuan dengan nilai evaluasi &ge; 75. Pertahankan prestasi dengan berlatih di menu Game Seru (XP) dan Bedah I&apos;rab.
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Aspek yang Dikomentari
+                  </label>
+                  <select
+                    value={studentCategory}
+                    onChange={(e) => setStudentCategory(e.target.value as FeedbackCategory)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
+                  >
+                    <option value="saran_fitur">Usulan Fitur Baru</option>
+                    <option value="tampilan_bug">Tampilan &amp; Navigasi / Bug</option>
+                    <option value="materi">Materi &amp; Teks Arab</option>
+                    <option value="audio_media">Audio, Gambar &amp; Video</option>
+                    <option value="kuis_evaluasi">Kuis, Game &amp; Evaluasi</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Halaman / Bagian Web
+                  </label>
+                  <select
+                    value={studentMeeting}
+                    onChange={(e) => setStudentMeeting(e.target.value as FeedbackMeetingScope)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
+                  >
+                    <option value="general">Seluruh Web / Umum</option>
+                    <option value="p1">Pertemuan 1 (Istima&apos;)</option>
+                    <option value="p2">Pertemuan 2 (Kalam)</option>
+                    <option value="p3">Pertemuan 3 (Qira&apos;ah)</option>
+                    <option value="p4">Pertemuan 4 (Kitabah)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Judul Saran / Kritik *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={studentTitle}
+                  onChange={(e) => setStudentTitle(e.target.value)}
+                  placeholder="Contoh: Tambahkan mode gelap atau perjelas audio mufrodat"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Saran &amp; Kritik Membangun *
+                </label>
+                <textarea
+                  required
+                  minLength={5}
+                  maxLength={1500}
+                  rows={4}
+                  value={studentMessage}
+                  onChange={(e) => setStudentMessage(e.target.value)}
+                  placeholder="Tuliskan kritik, bagian yang sulit digunakan, kendala teknis, atau ide pengembangan agar web Al-Bayan makin nyaman dipakai..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none resize-y"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submittingStudent}
+                className="w-full py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                {submittingStudent ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Mengirim Saran &amp; Kritik...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Kirim Saran &amp; Kritik</span>
+                  </>
+                )}
+              </button>
+
+              {joinedClass && (
+                <p className="text-[11px] text-slate-500 text-center">
+                  Terhubung dengan kelas {joinedClass.className} ({joinedClass.classCode})
+                </p>
+              )}
+            </form>
+
+            <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-sky-700" />
+                    <span>Riwayat Saran &amp; Kritik Saya ({studentSubmittedList.length})</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pantau status perbaikan dan tanggapan terhadap masukan yang telah Anda kirim.
                   </p>
                 </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {studyRecommendations.map((tip) => (
-                  <div
-                    key={tip.meetingId}
-                    className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${
-                      tip.tone === 'amber'
-                        ? 'bg-amber-50/70 border-amber-200'
-                        : 'bg-sky-50/50 border-sky-200'
-                    }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-extrabold text-slate-900">
-                          Pertemuan {tip.meetingNumber} · {tip.maharahLabel}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-bold text-[11px] ${
-                            tip.tone === 'amber'
-                              ? 'bg-amber-200/80 text-amber-950'
-                              : 'bg-sky-100 text-sky-900'
-                          }`}
-                        >
-                          {tip.statusTag}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-700 leading-relaxed">{tip.advice}</p>
-                    </div>
 
-                    {onOpenMeeting && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenMeeting(tip.meetingId)}
-                        className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold transition-colors cursor-pointer"
+              {studentSubmittedList.length === 0 ? (
+                <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500 space-y-1">
+                  <p className="font-semibold text-slate-700">Belum ada saran atau kritik terkirim.</p>
+                  <p>
+                    Gunakan formulir di samping untuk memberi penilaian, kritik, maupun ide fitur baru untuk perkembangan web ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {studentSubmittedList.map((item) => {
+                    const meta = STATUS_META[item.status] || STATUS_META.baru;
+                    return (
+                      <div
+                        key={item.feedbackId}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5"
                       >
-                        <span>{tip.actionLabel}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-xs sm:text-sm text-slate-900">
+                              {item.title}
+                            </span>
+                            <StarDisplay value={item.rating} />
+                          </div>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${meta.className}`}
+                          >
+                            {meta.label}
+                          </span>
+                        </div>
 
-          {/* 2. Teacher Feedback & Guidance Notes for This Student */}
-          <section className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                  <GraduationCap className="w-5 h-5 text-sky-700" />
-                  <span>Catatan Saran &amp; Perbaikan dari Guru</span>
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Arahan belajar dan catatan perbaikan khusus yang dikirimkan guru kelas Anda.
-                </p>
-              </div>
-              <span className="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200 px-3 py-1 rounded-xl tabular-nums">
-                {teacherNotesForStudent.filter((n) => n.status !== 'selesai').length} Perlu Dibaca
-              </span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold">
+                            {CATEGORY_LABELS[item.category]}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">
+                            {MEETING_LABELS[item.meetingId]}
+                          </span>
+                        </div>
+
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          {item.message}
+                        </p>
+
+                        {item.reply && (
+                          <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+                            <p className="text-[11px] font-bold text-sky-900">
+                              Tanggapan {item.repliedBy || 'Pengembang / Guru'}:
+                            </p>
+                            <p className="text-xs text-sky-950 leading-relaxed">{item.reply}</p>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                          <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
+                          <button
+                            type="button"
+                            disabled={busyActionId === item.feedbackId}
+                            onClick={() => handleDelete(item.feedbackId)}
+                            className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+          </div>
 
-            {teacherNotesForStudent.length === 0 ? (
-              <div className="p-6 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
-                {joinedClass
-                  ? `Belum ada catatan khusus dari ${joinedClass.teacherName}. Catatan saran guru akan langsung tampil di sini.`
-                  : 'Gabung ke Kode Kelas dari guru Anda di halaman Beranda untuk menerima catatan saran pribadi dari guru.'}
+          {/* Secondary Section: Teacher Guidance Notes (shown when teacher sent any notes) */}
+          {teacherNotesForStudent.length > 0 && (
+            <section className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <GraduationCap className="w-5 h-5 text-sky-700" />
+                    <span>Catatan Pembimbingan dari Guru</span>
+                  </h2>
+                </div>
+                <span className="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200 px-3 py-1 rounded-xl tabular-nums">
+                  {teacherNotesForStudent.filter((n) => n.status !== 'selesai').length} Perlu Dibaca
+                </span>
               </div>
-            ) : (
+
               <div className="space-y-3">
                 {teacherNotesForStudent.map((note) => {
                   const meta = STATUS_META[note.status] || STATUS_META.baru;
@@ -514,9 +649,6 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
                           <span className="font-bold text-slate-900">{note.title}</span>
                           <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
                             {MEETING_LABELS[note.meetingId]}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px]">
-                            {CATEGORY_LABELS[note.category]}
                           </span>
                         </div>
                         <span
@@ -550,562 +682,423 @@ export const StudentFeedbackView: React.FC<StudentFeedbackViewProps> = ({
                   );
                 })}
               </div>
-            )}
-          </section>
-
-          {/* 3. Student Submission Form + History */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <form
-              onSubmit={handleStudentSubmit}
-              className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4"
-            >
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                  <MessageSquarePlus className="w-5 h-5 text-sky-700" />
-                  <span>Kirim Saran &amp; Perbaikan</span>
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {joinedClass
-                    ? `Masukan Anda akan diteruskan ke guru kelas ${joinedClass.className} (${joinedClass.teacherName}).`
-                    : 'Laporkan kesalahan ketik, audio, soal evaluasi, atau usulan fitur belajar.'}
-                </p>
-              </div>
-
-              {studentFeedbackBanner && (
-                <div
-                  className={`p-3 rounded-xl border text-xs font-medium ${
-                    studentFeedbackBanner.type === 'ok'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {studentFeedbackBanner.text}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Kategori Masukan
-                  </label>
-                  <select
-                    value={studentCategory}
-                    onChange={(e) => setStudentCategory(e.target.value as FeedbackCategory)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
-                  >
-                    <option value="materi">Materi Buku Ajar</option>
-                    <option value="audio_media">Audio &amp; Media Belajar</option>
-                    <option value="kuis_evaluasi">Kuis &amp; Evaluasi</option>
-                    <option value="perbaikan_nilai">Perbaikan Nilai / Tugas</option>
-                    <option value="tampilan_bug">Tampilan &amp; Kendala Teknis</option>
-                    <option value="saran_fitur">Usulan Fitur Baru</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Bagian / Pertemuan
-                  </label>
-                  <select
-                    value={studentMeeting}
-                    onChange={(e) => setStudentMeeting(e.target.value as FeedbackMeetingScope)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
-                  >
-                    <option value="general">Umum / Aplikasi</option>
-                    <option value="p1">Pertemuan 1 (Istima&apos;)</option>
-                    <option value="p2">Pertemuan 2 (Kalam)</option>
-                    <option value="p3">Pertemuan 3 (Qira&apos;ah)</option>
-                    <option value="p4">Pertemuan 4 (Kitabah)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Judul Singkat *
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={studentTitle}
-                  onChange={(e) => setStudentTitle(e.target.value)}
-                  placeholder="Contoh: Harakat kata 'al-Hajj' pada latihan P1"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Detail Saran atau Perbaikan *
-                </label>
-                <textarea
-                  required
-                  minLength={5}
-                  maxLength={1500}
-                  rows={4}
-                  value={studentMessage}
-                  onChange={(e) => setStudentMessage(e.target.value)}
-                  placeholder="Tuliskan saran, bagian materi yang perlu diperjelas, atau kendala yang Anda temui..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none resize-y"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submittingStudent}
-                className="w-full py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-              >
-                {submittingStudent ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Mengirim Saran...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-4 h-4" />
-                    <span>Kirim Saran &amp; Perbaikan</span>
-                  </>
-                )}
-              </button>
-            </form>
-
-            <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                    <Clock className="w-5 h-5 text-sky-700" />
-                    <span>Riwayat Saran Saya ({studentSubmittedList.length})</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Pantau status peninjauan dan balasan dari guru kelas Anda.
-                  </p>
-                </div>
-              </div>
-
-              {studentSubmittedList.length === 0 ? (
-                <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
-                  Belum ada saran yang dikirim. Gunakan formulir di samping untuk menyampaikan masukan atau perbaikan materi.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {studentSubmittedList.map((item) => {
-                    const meta = STATUS_META[item.status] || STATUS_META.baru;
-                    return (
-                      <div
-                        key={item.feedbackId}
-                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-xs sm:text-sm text-slate-900">
-                              {item.title}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
-                              {MEETING_LABELS[item.meetingId]}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px]">
-                              {CATEGORY_LABELS[item.category]}
-                            </span>
-                          </div>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${meta.className}`}
-                          >
-                            {meta.label}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-slate-700 leading-relaxed">{item.message}</p>
-
-                        {item.reply && (
-                          <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
-                            <p className="text-[11px] font-bold text-sky-900">
-                              Tanggapan {item.repliedBy || 'Guru'}:
-                            </p>
-                            <p className="text-xs text-sky-950 leading-relaxed">{item.reply}</p>
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-                          <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
-                          <button
-                            type="button"
-                            disabled={busyActionId === item.feedbackId}
-                            onClick={() => handleDelete(item.feedbackId)}
-                            className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Hapus</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+            </section>
+          )}
         </div>
       ) : (
-        /* ==================== TEACHER VIEW ==================== */
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* 1. Teacher -> Student Guidance Form */}
-            <form
-              onSubmit={handleTeacherSendToStudent}
-              className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4"
-            >
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                  <BookOpenCheck className="w-5 h-5 text-amber-600" />
-                  <span>Kirim Saran &amp; Perbaikan ke Siswa</span>
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Pilih murid di kelas aktif {activeClassCode ? `(${activeClassCode})` : ''} untuk memberi arahan belajar atau perbaikan nilai.
-                </p>
-              </div>
-
-              {teacherFormBanner && (
-                <div
-                  className={`p-3 rounded-xl border text-xs font-medium ${
-                    teacherFormBanner.type === 'ok'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {teacherFormBanner.text}
-                </div>
-              )}
-
-              {/* Quick Templates */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-bold text-slate-500 mr-1">Templat Cepat:</span>
-                <button
-                  type="button"
-                  onClick={() => applyTeacherTemplate('latihan')}
-                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer"
-                >
-                  Latihan Tambahan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyTeacherTemplate('remedial')}
-                  className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold cursor-pointer"
-                >
-                  Perbaikan Nilai
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyTeacherTemplate('apresiasi')}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold cursor-pointer"
-                >
-                  Apresiasi Mumtaz
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Siswa Tujuan *
-                </label>
-                <select
-                  value={targetStudentUid}
-                  onChange={(e) => setTargetStudentUid(e.target.value)}
-                  disabled={classMembers.length === 0}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none disabled:bg-slate-100"
-                >
-                  {classMembers.length === 0 ? (
-                    <option value="">Belum ada siswa di kelas aktif</option>
-                  ) : (
-                    classMembers.map((m) => (
-                      <option key={m.studentUid} value={m.studentUid}>
-                        {m.displayName}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
-                  <select
-                    value={teacherCategory}
-                    onChange={(e) => setTeacherCategory(e.target.value as FeedbackCategory)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
-                  >
-                    <option value="catatan_belajar">Catatan Belajar</option>
-                    <option value="perbaikan_nilai">Perbaikan Nilai / Tugas</option>
-                    <option value="materi">Pendalaman Materi</option>
-                    <option value="kuis_evaluasi">Kuis &amp; Evaluasi</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Pertemuan</label>
-                  <select
-                    value={teacherMeeting}
-                    onChange={(e) => setTeacherMeeting(e.target.value as FeedbackMeetingScope)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
-                  >
-                    <option value="general">Umum (P1–P4)</option>
-                    <option value="p1">Pertemuan 1 (Istima&apos;)</option>
-                    <option value="p2">Pertemuan 2 (Kalam)</option>
-                    <option value="p3">Pertemuan 3 (Qira&apos;ah)</option>
-                    <option value="p4">Pertemuan 4 (Kitabah)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Judul Arahan *
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={teacherTitle}
-                  onChange={(e) => setTeacherTitle(e.target.value)}
-                  placeholder="Contoh: Tingkatkan latihan Kalam Pertemuan 2"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Isi Saran &amp; Perbaikan *
-                </label>
-                <textarea
-                  required
-                  minLength={5}
-                  maxLength={1500}
-                  rows={4}
-                  value={teacherMessage}
-                  onChange={(e) => setTeacherMessage(e.target.value)}
-                  placeholder="Tuliskan arahan belajar atau langkah perbaikan yang harus dilakukan siswa..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none resize-y"
-                />
-              </div>
-
+        /* ==================== TEACHER / DEVELOPER VIEW ==================== */
+        <div className="space-y-5">
+          {/* Sub-tab Switcher: Student Web Feedback Inbox vs Send Note to Student */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
               <button
-                type="submit"
-                disabled={submittingTeacher || classMembers.length === 0}
-                className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                type="button"
+                onClick={() => setTeacherModeTab('web_inbox')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  teacherModeTab === 'web_inbox'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                {submittingTeacher ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Mengirim Catatan...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-4 h-4" />
-                    <span>Kirim Catatan ke Siswa</span>
-                  </>
-                )}
+                Kotak Saran &amp; Kritik Web ({studentSubmittedList.length})
               </button>
-            </form>
+              <button
+                type="button"
+                onClick={() => setTeacherModeTab('send_note')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  teacherModeTab === 'send_note'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Kirim Catatan Belajar ke Siswa
+              </button>
+            </div>
+          </div>
 
-            {/* 2. Incoming Student Suggestions Inbox */}
-            <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          {teacherModeTab === 'web_inbox' ? (
+            <div className="space-y-4">
+              {/* 3-Metric Web Feedback Summary */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+                <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                  <p className="text-xs font-semibold text-slate-500">Total Saran &amp; Kritik Web</p>
+                  <p className="font-display text-2xl font-extrabold text-slate-900 mt-1">
+                    {webFeedbackStats.total} Masukan
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                  <p className="text-xs font-semibold text-slate-500">Rata-Rata Rating Web</p>
+                  <p className="font-display text-2xl font-extrabold text-amber-600 mt-1">
+                    {webFeedbackStats.avg} / 5.0
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                  <p className="text-xs font-semibold text-slate-500">Sudah Diperbaiki</p>
+                  <p className="font-display text-2xl font-extrabold text-emerald-700 mt-1">
+                    {webFeedbackStats.done} / {webFeedbackStats.total}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                      <Inbox className="w-5 h-5 text-sky-700" />
+                      <span>Masukan Siswa untuk Perbaikan &amp; Perkembangan Web</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Tinjau rating, kritik, laporan kendala, atau usulan fitur baru dari seluruh siswa dan kirimkan tanggapan.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl self-start">
+                    {(
+                      [
+                        { id: 'all', label: 'Semua' },
+                        { id: 'baru', label: 'Baru' },
+                        { id: 'ditinjau', label: 'Ditinjau' },
+                        { id: 'selesai', label: 'Selesai' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setTeacherInboxFilter(tab.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                          teacherInboxFilter === tab.id
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredTeacherInbox.length === 0 ? (
+                  <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                    Belum ada saran atau kritik pengembangan web dari siswa pada filter ini.
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    {filteredTeacherInbox.map((item) => {
+                      const meta = STATUS_META[item.status] || STATUS_META.baru;
+                      const draft = getDraftForItem(item);
+                      return (
+                        <div
+                          key={item.feedbackId}
+                          className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-extrabold text-sky-900">{item.studentName}</span>
+                              {item.classCode && (
+                                <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 font-bold">
+                                  {item.classCode}
+                                </span>
+                              )}
+                              <StarDisplay value={item.rating} />
+                              <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
+                                {CATEGORY_LABELS[item.category]}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px]">
+                                {MEETING_LABELS[item.meetingId]}
+                              </span>
+                            </div>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${meta.className}`}
+                            >
+                              {meta.label}
+                            </span>
+                          </div>
+
+                          <div>
+                            <p className="font-bold text-xs sm:text-sm text-slate-900">{item.title}</p>
+                            <p className="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+                              {item.message}
+                            </p>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-200/80 space-y-2">
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <select
+                                aria-label="Status tindak lanjut"
+                                value={draft.status}
+                                onChange={(e) =>
+                                  setReplyDrafts((prev) => ({
+                                    ...prev,
+                                    [item.feedbackId]: {
+                                      ...draft,
+                                      status: e.target.value as FeedbackStatus,
+                                    },
+                                  }))
+                                }
+                                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-sky-600 focus:outline-none"
+                              >
+                                <option value="baru">Baru Masuk</option>
+                                <option value="ditinjau">Sedang Ditinjau</option>
+                                <option value="selesai">Sudah Diperbaiki</option>
+                              </select>
+
+                              <input
+                                type="text"
+                                maxLength={1500}
+                                value={draft.reply}
+                                onChange={(e) =>
+                                  setReplyDrafts((prev) => ({
+                                    ...prev,
+                                    [item.feedbackId]: {
+                                      ...draft,
+                                      reply: e.target.value,
+                                    },
+                                  }))
+                                }
+                                placeholder="Tulis balasan / tindak lanjut untuk siswa..."
+                                className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                              />
+
+                              <button
+                                type="button"
+                                disabled={savingReplyId === item.feedbackId}
+                                onClick={() => handleSaveReply(item)}
+                                className="px-3.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+                              >
+                                {savingReplyId === item.feedbackId ? 'Menyimpan...' : 'Simpan'}
+                              </button>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] text-slate-500">
+                              <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
+                              <button
+                                type="button"
+                                disabled={busyActionId === item.feedbackId}
+                                onClick={() => handleDelete(item.feedbackId)}
+                                className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Hapus</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <form
+                onSubmit={handleTeacherSendToStudent}
+                className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4"
+              >
                 <div>
-                  <h2 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                    <Inbox className="w-5 h-5 text-sky-700" />
-                    <span>Saran &amp; Masukan dari Siswa ({studentSubmittedList.length})</span>
-                  </h2>
+                  <h3 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <BookOpenCheck className="w-5 h-5 text-amber-600" />
+                    <span>Kirim Catatan Belajar ke Siswa</span>
+                  </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Tinjau laporan materi/aplikasi dari siswa lalu kirim tanggapan.
+                    Pilih murid di kelas aktif {activeClassCode ? `(${activeClassCode})` : ''} untuk memberi arahan belajar pribadi.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl self-start">
-                  {(
-                    [
-                      { id: 'all', label: 'Semua' },
-                      { id: 'baru', label: 'Baru' },
-                      { id: 'ditinjau', label: 'Ditinjau' },
-                      { id: 'selesai', label: 'Selesai' },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setTeacherInboxFilter(tab.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                        teacherInboxFilter === tab.id
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                {teacherFormBanner && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs font-medium ${
+                      teacherFormBanner.type === 'ok'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    {teacherFormBanner.text}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-500 mr-1">Templat Cepat:</span>
+                  <button
+                    type="button"
+                    onClick={() => applyTeacherTemplate('latihan')}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer"
+                  >
+                    Latihan Tambahan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTeacherTemplate('remedial')}
+                    className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                  >
+                    Perbaikan Nilai
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTeacherTemplate('apresiasi')}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold cursor-pointer"
+                  >
+                    Apresiasi Mumtaz
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Siswa Tujuan *
+                  </label>
+                  <select
+                    value={targetStudentUid}
+                    onChange={(e) => setTargetStudentUid(e.target.value)}
+                    disabled={classMembers.length === 0}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none disabled:bg-slate-100"
+                  >
+                    {classMembers.length === 0 ? (
+                      <option value="">Belum ada siswa di kelas aktif</option>
+                    ) : (
+                      classMembers.map((m) => (
+                        <option key={m.studentUid} value={m.studentUid}>
+                          {m.displayName}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+                    <select
+                      value={teacherCategory}
+                      onChange={(e) => setTeacherCategory(e.target.value as FeedbackCategory)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
                     >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      <option value="catatan_belajar">Catatan Belajar</option>
+                      <option value="perbaikan_nilai">Kendala Nilai / Tugas</option>
+                      <option value="materi">Pendalaman Materi</option>
+                      <option value="kuis_evaluasi">Kuis &amp; Evaluasi</option>
+                    </select>
+                  </div>
 
-              {filteredTeacherInbox.length === 0 ? (
-                <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
-                  Belum ada saran atau laporan perbaikan dari siswa pada kategori ini.
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Pertemuan</label>
+                    <select
+                      value={teacherMeeting}
+                      onChange={(e) => setTeacherMeeting(e.target.value as FeedbackMeetingScope)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:border-sky-600 focus:outline-none"
+                    >
+                      <option value="general">Seluruh Web / Umum</option>
+                      <option value="p1">Pertemuan 1 (Istima&apos;)</option>
+                      <option value="p2">Pertemuan 2 (Kalam)</option>
+                      <option value="p3">Pertemuan 3 (Qira&apos;ah)</option>
+                      <option value="p4">Pertemuan 4 (Kitabah)</option>
+                    </select>
+                  </div>
                 </div>
-              ) : (
-                <div className="space-y-3.5">
-                  {filteredTeacherInbox.map((item) => {
-                    const meta = STATUS_META[item.status] || STATUS_META.baru;
-                    const draft = getDraftForItem(item);
-                    return (
-                      <div
-                        key={item.feedbackId}
-                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-extrabold text-sky-900">{item.studentName}</span>
-                            {item.classCode && (
-                              <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 font-bold">
-                                {item.classCode}
-                              </span>
-                            )}
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
-                              {MEETING_LABELS[item.meetingId]}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px]">
-                              {CATEGORY_LABELS[item.category]}
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Judul Catatan *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={teacherTitle}
+                    onChange={(e) => setTeacherTitle(e.target.value)}
+                    placeholder="Contoh: Tingkatkan latihan Kalam Pertemuan 2"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Isi Arahan *
+                  </label>
+                  <textarea
+                    required
+                    minLength={5}
+                    maxLength={1500}
+                    rows={4}
+                    value={teacherMessage}
+                    onChange={(e) => setTeacherMessage(e.target.value)}
+                    placeholder="Tuliskan arahan belajar untuk siswa..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none resize-y"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submittingTeacher || classMembers.length === 0}
+                  className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  {submittingTeacher ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Mengirim Catatan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Kirim Catatan ke Siswa</span>
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-3">
+                <h3 className="font-display text-base font-extrabold text-slate-900">
+                  Riwayat Catatan Guru ke Siswa ({teacherNotesForStudent.length})
+                </h3>
+                {teacherNotesForStudent.length === 0 ? (
+                  <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                    Belum ada catatan belajar yang dikirimkan ke siswa.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {teacherNotesForStudent.map((note) => {
+                      const isDone = note.status === 'selesai';
+                      return (
+                        <div
+                          key={note.feedbackId}
+                          className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-extrabold text-sky-900">{note.studentName}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                                isDone
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                              }`}
+                            >
+                              {isDone ? 'Sudah Dipahami Siswa' : 'Menunggu Dibaca'}
                             </span>
                           </div>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${meta.className}`}
-                          >
-                            {meta.label}
-                          </span>
-                        </div>
-
-                        <div>
-                          <p className="font-bold text-xs sm:text-sm text-slate-900">{item.title}</p>
-                          <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                            {item.message}
+                          <p className="font-bold text-xs text-slate-900">
+                            {note.title} ·{' '}
+                            <span className="font-normal text-slate-500">
+                              {MEETING_LABELS[note.meetingId]}
+                            </span>
                           </p>
-                        </div>
-
-                        <div className="pt-2 border-t border-slate-200/80 space-y-2">
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <select
-                              aria-label="Status tindak lanjut"
-                              value={draft.status}
-                              onChange={(e) =>
-                                setReplyDrafts((prev) => ({
-                                  ...prev,
-                                  [item.feedbackId]: {
-                                    ...draft,
-                                    status: e.target.value as FeedbackStatus,
-                                  },
-                                }))
-                              }
-                              className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-sky-600 focus:outline-none"
-                            >
-                              <option value="baru">Baru</option>
-                              <option value="ditinjau">Ditinjau</option>
-                              <option value="selesai">Selesai</option>
-                            </select>
-
-                            <input
-                              type="text"
-                              maxLength={1500}
-                              value={draft.reply}
-                              onChange={(e) =>
-                                setReplyDrafts((prev) => ({
-                                  ...prev,
-                                  [item.feedbackId]: {
-                                    ...draft,
-                                    reply: e.target.value,
-                                  },
-                                }))
-                              }
-                              placeholder="Tulis balasan untuk siswa..."
-                              className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
-                            />
-
+                          <p className="text-xs text-slate-700 leading-relaxed">{note.message}</p>
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                            <span>{formatFeedbackTime(note.updatedAt || note.createdAt)}</span>
                             <button
                               type="button"
-                              disabled={savingReplyId === item.feedbackId}
-                              onClick={() => handleSaveReply(item)}
-                              className="px-3.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
-                            >
-                              {savingReplyId === item.feedbackId ? 'Menyimpan...' : 'Simpan'}
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between text-[11px] text-slate-500">
-                            <span>{formatFeedbackTime(item.updatedAt || item.createdAt)}</span>
-                            <button
-                              type="button"
-                              disabled={busyActionId === item.feedbackId}
-                              onClick={() => handleDelete(item.feedbackId)}
+                              disabled={busyActionId === note.feedbackId}
+                              onClick={() => handleDelete(note.feedbackId)}
                               className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3 h-3" />
                               <span>Hapus</span>
                             </button>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 3. Sent Teacher-to-Student Guidance History */}
-          {teacherNotesForStudent.length > 0 && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-3">
-              <h3 className="font-display text-base font-extrabold text-slate-900">
-                Riwayat Catatan Guru ke Siswa ({teacherNotesForStudent.length})
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {teacherNotesForStudent.map((note) => {
-                  const isDone = note.status === 'selesai';
-                  return (
-                    <div
-                      key={note.feedbackId}
-                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-extrabold text-sky-900">{note.studentName}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
-                            isDone
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                              : 'bg-amber-50 border-amber-200 text-amber-900'
-                          }`}
-                        >
-                          {isDone ? 'Sudah Dipahami Siswa' : 'Menunggu Dibaca'}
-                        </span>
-                      </div>
-                      <p className="font-bold text-xs text-slate-900">
-                        {note.title} ·{' '}
-                        <span className="font-normal text-slate-500">
-                          {MEETING_LABELS[note.meetingId]}
-                        </span>
-                      </p>
-                      <p className="text-xs text-slate-700 leading-relaxed">{note.message}</p>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-                        <span>{formatFeedbackTime(note.updatedAt || note.createdAt)}</span>
-                        <button
-                          type="button"
-                          disabled={busyActionId === note.feedbackId}
-                          onClick={() => handleDelete(note.feedbackId)}
-                          className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Hapus</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}

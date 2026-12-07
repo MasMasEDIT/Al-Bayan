@@ -297,11 +297,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       id: 'feedback',
       category: 'ai' as const,
-      title: 'Saran & Perbaikan',
-      subtitle: unreadTeacherFeedbackCount > 0 ? `${unreadTeacherFeedbackCount} Catatan Guru` : 'Masukan & Evaluasi',
+      title: 'Saran & Kritik Web',
+      subtitle: unreadTeacherFeedbackCount > 0 ? `${unreadTeacherFeedbackCount} Catatan Guru` : 'Pengembangan Web',
       desc: isGuru
-        ? 'Kirim arahan belajar untuk siswa dan tinjau masukan siswa.'
-        : 'Lihat saran belajar P1–P4, catatan guru & kirim masukan materi.',
+        ? 'Pantau saran, rating, dan kritik siswa untuk pengembangan web ini.'
+        : 'Beri rating, kritik, laporan kendala & usulan fitur untuk web ini.',
       icon: MessageSquarePlus,
       tone: 'bg-sky-50 text-sky-800',
     },
@@ -646,7 +646,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onOpenMeeting={onOpenMeeting}
               />
 
-              {/* Student Feedback & Improvement Quick Banner */}
+              {/* Student Web Feedback & Critique Quick Banner */}
               <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
@@ -655,7 +655,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-display font-extrabold text-base text-slate-900">
-                        Saran &amp; Perbaikan Belajar Siswa
+                        Kotak Saran &amp; Kritik Pengembangan Web
                       </h3>
                       {unreadTeacherFeedbackCount > 0 && (
                         <span className="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-extrabold tabular-nums">
@@ -664,7 +664,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       )}
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600">
-                      Cek rekomendasi perbaikan materi P1–P4, baca catatan guru, atau sampaikan saran untuk perbaikan pembelajaran.
+                      Beri penilaian bintang, sampaikan kritik tampilan/materi, laporkan kendala, atau usulkan fitur baru agar web ini makin baik.
                     </p>
                   </div>
                 </div>
@@ -674,7 +674,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onNavigate('feedback')}
                   className="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                 >
-                  <span>Buka Saran &amp; Perbaikan</span>
+                  <span>Tulis Saran &amp; Kritik</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>

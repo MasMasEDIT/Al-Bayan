@@ -131,13 +131,14 @@
         "meetingId": { "type": "string", "enum": ["general", "p1", "p2", "p3", "p4"], "description": "Related meeting or general app" },
         "title": { "type": "string", "minLength": 2, "maxLength": 120, "description": "Short summary title" },
         "message": { "type": "string", "minLength": 5, "maxLength": 1500, "description": "Detailed suggestion or improvement note" },
+        "rating": { "type": "number", "description": "Website rating 1-5 given by student (0 if teacher-initiated note)" },
         "status": { "type": "string", "enum": ["baru", "ditinjau", "selesai"], "description": "Review/resolution status" },
         "reply": { "type": "string", "maxLength": 1500, "description": "Teacher response text" },
         "repliedBy": { "type": "string", "maxLength": 80, "description": "Name of teacher who replied" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
       },
-      "required": ["feedbackId", "direction", "studentUid", "studentName", "teacherUid", "classCode", "category", "meetingId", "title", "message", "status", "reply", "repliedBy", "createdAt", "updatedAt"]
+      "required": ["feedbackId", "direction", "studentUid", "studentName", "teacherUid", "classCode", "category", "meetingId", "title", "message", "rating", "status", "reply", "repliedBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {

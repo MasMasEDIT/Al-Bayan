@@ -80,6 +80,7 @@ export interface StudentFeedbackRecord {
   meetingId: FeedbackMeetingScope;
   title: string;
   message: string;
+  rating: number;
   status: FeedbackStatus;
   reply: string;
   repliedBy: string;
