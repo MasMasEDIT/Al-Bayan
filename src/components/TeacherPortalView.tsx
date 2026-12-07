@@ -42,6 +42,8 @@ import {
   MailPlus,
 } from 'lucide-react';
 
+const PUBLIC_APP_URL = 'https://al-bayan-rho.vercel.app';
+
 interface TeacherPortalViewProps {
   onOpenMeeting: (meetingId: PertemuanId) => void;
   onOpenPresentation: (meetingId: PertemuanId, startSlide?: number) => void;
@@ -1047,7 +1049,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                 type="button"
                 onClick={() =>
                   handleCopyText(
-                    `Assalamu'alaikum. Silakan masuk ke aplikasi Al-Bayan (الحج والعمرة) dan gabung kelas "${activeClassroom.className}" menggunakan Kode Kelas: ${activeClassroom.classCode}`,
+                    `Assalamu'alaikum. Silakan buka aplikasi Al-Bayan (${PUBLIC_APP_URL}) dan gabung kelas "${activeClassroom.className}" menggunakan Kode Kelas: ${activeClassroom.classCode}`,
                     'copy-wa'
                   )
                 }
@@ -1361,7 +1363,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const url = `${window.location.origin}/?observer=${activeClassroom.classCode}-${activeClassroom.observerCode}`;
+                            const url = `${PUBLIC_APP_URL}/?observer=${activeClassroom.classCode}-${activeClassroom.observerCode}`;
                             handleCopyText(url, 'copy-obs-link');
                           }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
@@ -1382,7 +1384,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const url = `${window.location.origin}/?observer=${activeClassroom.classCode}-${activeClassroom.observerCode}`;
+                            const url = `${PUBLIC_APP_URL}/?observer=${activeClassroom.classCode}-${activeClassroom.observerCode}`;
                             const msg = `Assalamu'alaikum warahmatullahi wabarakatuh.\n\nYth. Bapak ${obsLecturerName},\nBerikut kami haturkan akses Pengamat (Observer) pada aplikasi pembelajaran bahasa Arab *Al-Bayan* untuk mata kuliah *${obsCourseName}*:\n\n• Kelas: ${activeClassroom.className}\n• Kode Undangan Observer: ${activeClassroom.classCode}-${activeClassroom.observerCode}\n• Tautan Langsung: ${url}\n\nBapak dapat langsung klik *Masuk dengan Google* menggunakan email ${activeClassEmailInvites[0]?.invitedEmail || 'mohferyfauzi.fs@um.ac.id'} atau masuk via tab *Dosen / Observer* untuk memantau progres murid dan memberikan catatan observasi secara langsung. Terima kasih.`;
                             handleCopyText(msg, 'copy-obs-wa');
                           }}
@@ -1418,7 +1420,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                   ) : (
                     <div className="space-y-2">
                       {activeClassEmailInvites.map((inv) => {
-                        const inviteLink = `${window.location.origin}/?observer=${inv.classCode}-${inv.inviteCode}`;
+                        const inviteLink = `${PUBLIC_APP_URL}/?observer=${inv.classCode}-${inv.inviteCode}`;
                         const mailSubject = encodeURIComponent(
                           `Undangan Observer Al-Bayan — ${inv.courseName} (${inv.className})`
                         );
