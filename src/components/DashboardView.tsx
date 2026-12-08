@@ -6,6 +6,7 @@ import { BOOK_METADATA, MUFRODAT_DATA } from '../data/learningData';
 import { PertemuanId } from '../types';
 import { LearningJourney } from './LearningJourney';
 import { AchievementsPanel, isMeetingBadgeUnlocked } from './AchievementsPanel';
+import { GMeetDocsSection } from './GMeetDocsSection';
 import {
   BookOpen,
   Compass,
@@ -69,6 +70,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     leaveJoinedClass,
     classroomNotice,
     feedbackList,
+    meetDocs,
     isStudentPreview,
   } = useAuth();
   const isGuru = userProfile?.role === 'guru' && !isStudentPreview;
@@ -678,6 +680,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+
+              {joinedClass && meetDocs.length > 0 && (
+                <GMeetDocsSection
+                  classCode={joinedClass.classCode}
+                  classNameLabel={joinedClass.className}
+                  canManage={false}
+                  subtitle={`Dokumentasi dan tautan rekaman sesi Google Meet kelas ${joinedClass.className} dari guru pengampu.`}
+                />
+              )}
             </div>
           </>
         )}

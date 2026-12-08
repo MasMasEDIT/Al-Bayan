@@ -203,6 +203,11 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/classes/$(classCode)/observers/$(request.auth.uid));
     }
 
+    function isClassMember(classCode) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/classes/$(classCode)/members/$(request.auth.uid));
+    }
+
     function isValidClassObserver(data, classCode, observerUid) {
       return data.keys().hasAll([
           'observerUid', 'teacherUid', 'classCode', 'displayName',
@@ -246,6 +251,37 @@ service cloud.firestore {
         data.rating is number && data.rating >= 1 && data.rating <= 5 &&
         data.status in ['baru', 'dibaca', 'ditindaklanjuti'] &&
         data.teacherReply is string && data.teacherReply.size() <= 1500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMeetDoc(data, classCode, docId) {
+      return data.keys().hasAll([
+          'docId', 'classCode', 'teacherUid', 'authorName', 'meetingId',
+          'meetingDate', 'title', 'summary', 'photoUrl', 'storagePath',
+          'recordingUrl', 'meetLink', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'docId', 'classCode', 'teacherUid', 'authorName', 'meetingId',
+          'meetingDate', 'title', 'summary', 'photoUrl', 'storagePath',
+          'recordingUrl', 'meetLink', 'createdAt', 'updatedAt'
+        ]) &&
+        data.docId is string && data.docId == docId && isValidId(data.docId) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        isValidId(data.teacherUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.meetingId in ['general', 'p1', 'p2', 'p3', 'p4'] &&
+        data.meetingDate is string && data.meetingDate.size() == 10 &&
+        data.meetingDate.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.summary is string && data.summary.size() <= 1500 &&
+        data.photoUrl is string && data.photoUrl.size() <= 600 &&
+        data.photoUrl.matches('^$|^https://.*') &&
+        data.storagePath is string && data.storagePath.size() <= 250 &&
+        data.recordingUrl is string && data.recordingUrl.size() <= 500 &&
+        data.recordingUrl.matches('^$|^https://.*') &&
+        data.meetLink is string && data.meetLink.size() <= 300 &&
+        data.meetLink.matches('^$|^https://.*') &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -489,6 +525,39 @@ service cloud.firestore {
 
         allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(noteId) &&
           ((existing().authorUid == request.auth.uid && isClassObserver(classCode)) || existing().teacherUid == request.auth.uid);
+      }
+
+      match /meet_docs/{docId} {
+        allow get: if isSignedIn() && isValidClassCode(classCode) && isValidId(docId) &&
+          (existing().teacherUid == request.auth.uid || isClassObserver(classCode) || isClassMember(classCode));
+
+        allow list: if isSignedIn() && isValidClassCode(classCode) &&
+          (existing().teacherUid == request.auth.uid || isClassObserver(classCode) || isClassMember(classCode));
+
+        allow create: if isSignedIn() && isValidClassCode(classCode) && isValidId(docId) &&
+          isValidMeetDoc(incoming(), classCode, docId) &&
+          incoming().teacherUid == request.auth.uid &&
+          isGuruUser() &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/classes/$(classCode)) &&
+          get(/databases/$(database)/documents/classes/$(classCode)).data.teacherUid == request.auth.uid;
+
+        allow update: if isSignedIn() && isValidClassCode(classCode) && isValidId(docId) &&
+          isValidMeetDoc(incoming(), classCode, docId) &&
+          existing().teacherUid == request.auth.uid &&
+          incoming().docId == existing().docId &&
+          incoming().classCode == existing().classCode &&
+          incoming().teacherUid == existing().teacherUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'authorName', 'meetingId', 'meetingDate', 'title', 'summary',
+            'photoUrl', 'storagePath', 'recordingUrl', 'meetLink', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidClassCode(classCode) && isValidId(docId) &&
+          existing().teacherUid == request.auth.uid;
       }
     }
 

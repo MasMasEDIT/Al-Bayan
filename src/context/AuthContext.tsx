@@ -21,7 +21,13 @@ import {
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
-import { auth, db, googleProvider } from '../lib/firebase';
+import {
+  ref as storageRef,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject,
+} from 'firebase/storage';
+import { auth, db, storage, googleProvider } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import {
   UserProfile,
@@ -43,6 +49,7 @@ import {
   FeedbackCategory,
   FeedbackMeetingScope,
   FeedbackStatus,
+  MeetDocRecord,
 } from '../types';
 
 const PENDING_OBSERVER_STORAGE_KEY = 'albayan_pending_observer_invite';
@@ -167,6 +174,75 @@ async function findVerifiedEmailObserverInvites(user: User): Promise<ObserverEma
     console.warn('Email observer invite lookup skipped:', err);
     return [];
   }
+}
+
+export function normalizeExternalImageUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveFileMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1200`;
+  }
+  const driveQueryMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/);
+  if (driveQueryMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveQueryMatch[1]}&sz=w1200`;
+  }
+  return trimmed;
+}
+
+async function compressMeetImageToJpegBlob(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1400;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Browser tidak mendukung pemrosesan gambar.'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob) {
+              reject(new Error('Gagal mengompresi gambar dokumentasi.'));
+              return;
+            }
+            resolve(blob);
+          },
+          'image/jpeg',
+          0.82
+        );
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('File gambar tidak dapat dibaca. Gunakan format JPG, PNG, atau WebP.'));
+    };
+    img.src = objectUrl;
+  });
 }
 
 interface AuthContextType {
@@ -311,6 +387,25 @@ interface AuthContextType {
     payload: { status: ObserverNoteStatus; teacherReply: string }
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteObserverNote: (classCode: string, noteId: string) => Promise<{ ok: boolean; error?: string }>;
+  meetDocs: MeetDocRecord[];
+  meetDocsNotice: string | null;
+  clearMeetDocsNotice: () => void;
+  uploadMeetDoc: (payload: {
+    classCode: string;
+    meetingId: FeedbackMeetingScope;
+    meetingDate: string;
+    title: string;
+    summary: string;
+    imageFile?: File | null;
+    externalPhotoUrl?: string;
+    recordingUrl?: string;
+    meetLink?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  deleteMeetDoc: (
+    classCode: string,
+    docId: string,
+    storagePath?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   recordSessionAttendance: (sessionId: PertemuanId) => Promise<void>;
   toggleSessionStep: (
     sessionId: PertemuanId,
@@ -382,6 +477,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [observedClassMembers, setObservedClassMembers] = useState<ClassMemberRecord[]>([]);
   const [observerNotes, setObserverNotes] = useState<ObserverNoteRecord[]>([]);
   const [observerNotice, setObserverNotice] = useState<string | null>(null);
+  const [meetDocs, setMeetDocs] = useState<MeetDocRecord[]>([]);
+  const [meetDocsNotice, setMeetDocsNotice] = useState<string | null>(null);
   const [pendingObserverInvite, setPendingObserverInvite] = useState<string | null>(() =>
     readPendingObserverInviteFromEnv()
   );
@@ -414,6 +511,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearClassroomNotice = () => setClassroomNotice(null);
   const clearFeedbackNotice = () => setFeedbackNotice(null);
   const clearObserverNotice = () => setObserverNotice(null);
+  const clearMeetDocsNotice = () => setMeetDocsNotice(null);
   const clearPendingObserverInvite = () => {
     setPendingObserverInvite(null);
     try {
@@ -1014,6 +1112,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unsubSelfObserver();
     };
   }, [currentUser, userProfile?.role, activeObservedClassCode]);
+
+  // Real-time listener for Google Meet documentation (/classes/{classCode}/meet_docs) across Guru, Observer, and Siswa
+  useEffect(() => {
+    if (!currentUser || !userProfile?.role) {
+      setMeetDocs([]);
+      return;
+    }
+
+    const targetCode =
+      userProfile.role === 'guru'
+        ? activeClassCode
+        : userProfile.role === 'observer'
+          ? activeObservedClassCode
+          : (userProfile.joinedClassCode || '').trim().toUpperCase();
+
+    if (!targetCode || !/^[A-Z0-9]{4,10}$/.test(targetCode)) {
+      setMeetDocs([]);
+      return;
+    }
+
+    const docsRef = collection(db, 'classes', targetCode, 'meet_docs');
+    const docsQuery =
+      userProfile.role === 'guru'
+        ? query(docsRef, where('teacherUid', '==', currentUser.uid))
+        : docsRef;
+
+    const toMs = (v: unknown) =>
+      v && typeof v === 'object' && 'toMillis' in v && typeof (v as any).toMillis === 'function'
+        ? (v as any).toMillis()
+        : 0;
+
+    const unsubDocs = onSnapshot(
+      docsQuery,
+      (snapshot) => {
+        const list: MeetDocRecord[] = [];
+        snapshot.forEach((d) => {
+          list.push(d.data() as MeetDocRecord);
+        });
+        list.sort((a, b) => {
+          const dateDiff = (b.meetingDate || '').localeCompare(a.meetingDate || '');
+          if (dateDiff !== 0) return dateDiff;
+          return toMs(b.updatedAt || b.createdAt) - toMs(a.updatedAt || a.createdAt);
+        });
+        setMeetDocsNotice(null);
+        startTransition(() => {
+          setMeetDocs(list);
+        });
+      },
+      (error) => {
+        const msg = error instanceof Error ? error.message : String(error);
+        console.warn(`[MeetDocs Firestore LIST] classes/${targetCode}/meet_docs:`, msg);
+        if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+          setMeetDocsNotice(
+            'Fitur Dokumentasi GMeet menunggu pembaruan aturan keamanan Firestore (firestore.rules) untuk koleksi meet_docs di Firebase Console project al-bayan-cb84f.'
+          );
+        }
+      }
+    );
+
+    return () => unsubDocs();
+  }, [
+    currentUser,
+    userProfile?.role,
+    activeClassCode,
+    activeObservedClassCode,
+    userProfile?.joinedClassCode,
+  ]);
 
   // Real-time listener for student web feedback/critiques and teacher notes
   useEffect(() => {
@@ -2451,6 +2616,143 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const uploadMeetDoc = async (payload: {
+    classCode: string;
+    meetingId: FeedbackMeetingScope;
+    meetingDate: string;
+    title: string;
+    summary: string;
+    imageFile?: File | null;
+    externalPhotoUrl?: string;
+    recordingUrl?: string;
+    meetLink?: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat mengunggah dokumentasi Google Meet.' };
+    }
+
+    const cleanClassCode = payload.classCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,10}$/.test(cleanClassCode)) {
+      return { ok: false, error: 'Pilih kelas aktif terlebih dahulu sebelum mengunggah dokumentasi.' };
+    }
+
+    const cleanTitle = payload.title.trim().slice(0, 120);
+    if (cleanTitle.length < 2) {
+      return { ok: false, error: 'Judul dokumentasi minimal 2 karakter.' };
+    }
+
+    const cleanDate = payload.meetingDate.trim();
+    if (!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(cleanDate)) {
+      return { ok: false, error: 'Pilih tanggal pelaksanaan Google Meet yang valid.' };
+    }
+
+    const cleanSummary = payload.summary.trim().slice(0, 1500);
+    const cleanRecordingUrl = (payload.recordingUrl || '').trim().slice(0, 500);
+    const cleanMeetLink = (payload.meetLink || '').trim().slice(0, 300);
+    let finalPhotoUrl = normalizeExternalImageUrl(payload.externalPhotoUrl || '').slice(0, 600);
+    let finalStoragePath = '';
+
+    if (finalPhotoUrl && !finalPhotoUrl.startsWith('https://')) {
+      return { ok: false, error: 'Link foto dokumentasi harus diawali dengan https://' };
+    }
+    if (cleanRecordingUrl && !cleanRecordingUrl.startsWith('https://')) {
+      return { ok: false, error: 'Link rekaman Google Drive / YouTube harus diawali dengan https://' };
+    }
+    if (cleanMeetLink && !cleanMeetLink.startsWith('https://')) {
+      return { ok: false, error: 'Link Google Meet harus diawali dengan https://' };
+    }
+
+    const docRef = doc(collection(db, 'classes', cleanClassCode, 'meet_docs'));
+
+    if (payload.imageFile) {
+      try {
+        const compressedBlob = await compressMeetImageToJpegBlob(payload.imageFile);
+        const objectPath = `classes/${cleanClassCode}/meet_docs/${docRef.id}.jpg`;
+        const fileRef = storageRef(storage, objectPath);
+        await uploadBytes(fileRef, compressedBlob, { contentType: 'image/jpeg' });
+        const downloadUrl = await getDownloadURL(fileRef);
+        finalPhotoUrl = downloadUrl.slice(0, 600);
+        finalStoragePath = objectPath.slice(0, 250);
+      } catch (storageErr: any) {
+        const sMsg = storageErr instanceof Error ? storageErr.message : String(storageErr);
+        console.warn('Firebase Storage upload error:', sMsg);
+        if (!finalPhotoUrl) {
+          return {
+            ok: false,
+            error:
+              'Upload file foto ke Firebase Storage gagal (kemungkinan Storage belum diaktifkan atau aturan storage.rules di Firebase Console al-bayan-cb84f belum dipasang). Sebagai alternatif langsung, tempel Link Foto Google Drive pada kolom "Atau Link Foto (Google Drive / URL)".',
+          };
+        }
+      }
+    }
+
+    if (!finalPhotoUrl && !cleanRecordingUrl && !cleanMeetLink && cleanSummary.length < 5) {
+      return {
+        ok: false,
+        error: 'Unggah minimal 1 foto screenshot GMeet, link foto Google Drive, link rekaman, atau ringkasan pertemuan.',
+      };
+    }
+
+    try {
+      await setDoc(docRef, {
+        docId: docRef.id,
+        classCode: cleanClassCode,
+        teacherUid: currentUser.uid,
+        authorName: (profile.displayName || 'Guru Bahasa Arab').trim().slice(0, 80),
+        meetingId: payload.meetingId,
+        meetingDate: cleanDate,
+        title: cleanTitle,
+        summary: cleanSummary,
+        photoUrl: finalPhotoUrl,
+        storagePath: finalStoragePath,
+        recordingUrl: cleanRecordingUrl,
+        meetLink: cleanMeetLink,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setMeetDocsNotice(null);
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[MeetDocs Firestore CREATE] classes/${cleanClassCode}/meet_docs/${docRef.id}:`, msg);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Gagal menyimpan karena aturan keamanan Firestore (firestore.rules) untuk meet_docs di Firebase Console belum diperbarui.'
+          : msg || 'Gagal menyimpan dokumentasi Google Meet.',
+      };
+    }
+  };
+
+  const deleteMeetDoc = async (
+    classCode: string,
+    docId: string,
+    storagePath?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const profile = userProfileRef.current || userProfile;
+    if (!currentUser || profile?.role !== 'guru') {
+      return { ok: false, error: 'Hanya guru pemilik kelas yang dapat menghapus dokumentasi.' };
+    }
+    try {
+      await deleteDoc(doc(db, 'classes', classCode, 'meet_docs', docId));
+      if (storagePath) {
+        deleteObject(storageRef(storage, storagePath)).catch((storageErr) => {
+          console.warn('Non-fatal Storage delete skipped:', storageErr);
+        });
+      }
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        error: msg.toLowerCase().includes('permission')
+          ? 'Tidak memiliki izin menghapus dokumentasi ini.'
+          : msg || 'Gagal menghapus dokumentasi Google Meet.',
+      };
+    }
+  };
+
   // Auto-join pending ?observer=CLASSCODE-PIN invite right after observer/teacher signs in
   useEffect(() => {
     if (!currentUser || !userProfile || !pendingObserverInvite) return;
@@ -2910,6 +3212,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         submitObserverNote,
         replyToObserverNote,
         deleteObserverNote,
+        meetDocs,
+        meetDocsNotice,
+        clearMeetDocsNotice,
+        uploadMeetDoc,
+        deleteMeetDoc,
         recordSessionAttendance,
         toggleSessionStep,
         recordSessionQuizScore,

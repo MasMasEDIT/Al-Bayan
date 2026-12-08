@@ -6,6 +6,7 @@ import { ClassMemberRecord, ObserverNoteStatus, PertemuanId } from '../types';
 import { ClassPerformanceSummary } from './ClassPerformanceSummary';
 import { EditStudentModal, DeleteStudentModal } from './StudentManageModals';
 import { StudentFeedbackView } from './StudentFeedbackView';
+import { GMeetDocsSection } from './GMeetDocsSection';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -1892,6 +1893,16 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           />
         )}
       </section>
+
+      {/* ==================== 3B. DOKUMENTASI GOOGLE MEET KELAS ==================== */}
+      {activeClassroom && (
+        <GMeetDocsSection
+          classCode={activeClassroom.classCode}
+          classNameLabel={activeClassroom.className}
+          canManage
+          subtitle={`Unggah foto screenshot Google Meet, tanggal pelaksanaan, link rekaman, dan catatan untuk kelas ${activeClassroom.className}. Dokumentasi tampil otomatis untuk Anda, Dosen Pengampu (Observer), dan Siswa.`}
+        />
+      )}
 
       {/* ==================== 4. KOTAK SARAN & KRITIK SISWA (PENGEMBANGAN WEB) ==================== */}
       <section

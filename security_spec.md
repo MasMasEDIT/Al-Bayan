@@ -22,3 +22,6 @@
 10. **Shadow Field Injection**: Adding ghost field `{ isVerified: true }` on `/classes/HAJ401/members/{uid}` or `/users/{uid}` -> PERMISSION_DENIED.
 11. **Score Poisoning**: Setting `scores.p1 = 999` or `-10` on `/classes/HAJ401/members/{uid}` -> PERMISSION_DENIED.
 12. **Client Timestamp Tampering**: Creating `/classes/HAJ401` with a backdated `createdAt` not equal to `request.time` -> PERMISSION_DENIED.
+13. **Base64 / Non-HTTPS MeetDoc URL Injection**: Creating `/classes/HAJ401/meet_docs/{docId}` with `photoUrl: 'data:image/png;base64,...'` or `javascript:alert(1)` -> PERMISSION_DENIED.
+14. **Non-Teacher MeetDoc Write / Cross-Class Read**: Student or Observer creating `/classes/HAJ401/meet_docs/{docId}`, or non-member reading `meet_docs` -> PERMISSION_DENIED.
+

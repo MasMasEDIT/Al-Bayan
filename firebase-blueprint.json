@@ -161,6 +161,28 @@
       },
       "required": ["noteId", "classCode", "teacherUid", "authorUid", "authorName", "aspect", "meetingId", "title", "note", "rating", "status", "teacherReply", "createdAt", "updatedAt"]
     },
+    "MeetDoc": {
+      "title": "Google Meet Documentation",
+      "description": "Class Google Meet session documentation including screenshot URL (Firebase Storage or Google Drive), meeting date, recording link, and execution summary",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string", "maxLength": 128, "description": "Document ID matching ^[a-zA-Z0-9_\\-]+$" },
+        "classCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$", "description": "Parent class code" },
+        "teacherUid": { "type": "string", "maxLength": 128, "description": "Owning teacher UID" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Uploading teacher display name" },
+        "meetingId": { "type": "string", "enum": ["general", "p1", "p2", "p3", "p4"], "description": "Meeting scope" },
+        "meetingDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$", "description": "Meeting date in YYYY-MM-DD format" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120, "description": "Documentation title" },
+        "summary": { "type": "string", "maxLength": 1500, "description": "Session implementation summary or reflection" },
+        "photoUrl": { "type": "string", "maxLength": 600, "pattern": "^$|^https://.*", "description": "HTTPS URL to Storage screenshot or Drive photo (never base64)" },
+        "storagePath": { "type": "string", "maxLength": 250, "description": "Firebase Storage object path if uploaded via Storage" },
+        "recordingUrl": { "type": "string", "maxLength": 500, "pattern": "^$|^https://.*", "description": "Optional HTTPS link to Google Drive / YouTube recording" },
+        "meetLink": { "type": "string", "maxLength": 300, "pattern": "^$|^https://.*", "description": "Optional HTTPS Google Meet link" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["docId", "classCode", "teacherUid", "authorName", "meetingId", "meetingDate", "title", "summary", "photoUrl", "storagePath", "recordingUrl", "meetLink", "createdAt", "updatedAt"]
+    },
     "ClassMember": {
       "title": "Class Member Progress",
       "description": "Synced student attendance, step progress, and evaluation scores across Pertemuan 1-4 inside a class (PII-free)",
@@ -240,6 +262,10 @@
     "/classes/{classCode}/observer_notes/{noteId}": {
       "schema": "ObserverNote",
       "description": "Supervision notes written by observing lecturers for the class teacher"
+    },
+    "/classes/{classCode}/meet_docs/{docId}": {
+      "schema": "MeetDoc",
+      "description": "Google Meet screenshots, dates, and recording links uploaded by the teacher for observer and class members"
     },
     "/observer_email_invites/{inviteId}": {
       "schema": "ObserverEmailInvite",

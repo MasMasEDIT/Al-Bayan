@@ -12,6 +12,7 @@ import {
 } from '../types';
 import { ClassPerformanceSummary } from './ClassPerformanceSummary';
 import { StudentFeedbackView } from './StudentFeedbackView';
+import { GMeetDocsSection } from './GMeetDocsSection';
 import {
   Eye,
   GraduationCap,
@@ -945,6 +946,14 @@ export const ObserverPortalView: React.FC<ObserverPortalViewProps> = ({
               </table>
             </div>
           </section>
+
+          {/* ==================== 2B. DOKUMENTASI GOOGLE MEET (READ-ONLY) ==================== */}
+          <GMeetDocsSection
+            classCode={activeObservedClass.classCode}
+            classNameLabel={activeObservedClass.className}
+            canManage={false}
+            subtitle={`Dokumentasi screenshot Google Meet, tanggal pelaksanaan, dan tautan rekaman pembelajaran yang diunggah oleh ${activeObservedClass.teacherName}.`}
+          />
 
           {/* ==================== 3. CATATAN OBSERVASI & PENILAIAN DOSEN PENGAMPU ==================== */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print:hidden">

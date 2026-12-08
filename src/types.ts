@@ -98,6 +98,23 @@ export interface ObserverNoteRecord {
   updatedAt?: unknown;
 }
 
+export interface MeetDocRecord {
+  docId: string;
+  classCode: string;
+  teacherUid: string;
+  authorName: string;
+  meetingId: FeedbackMeetingScope;
+  meetingDate: string;
+  title: string;
+  summary: string;
+  photoUrl: string;
+  storagePath: string;
+  recordingUrl: string;
+  meetLink: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface ClassMemberRecord {
   studentUid: string;
   teacherUid: string;
