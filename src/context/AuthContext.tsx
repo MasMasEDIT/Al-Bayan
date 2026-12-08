@@ -177,13 +177,15 @@ async function findVerifiedEmailObserverInvites(user: User): Promise<ObserverEma
 }
 
 export function normalizeExternalImageUrl(raw: string): string {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/\s+/g, '');
   if (!trimmed) return '';
   const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (driveFileMatch?.[1]) {
     return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1200`;
   }
-  const driveQueryMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/);
+  const driveQueryMatch = trimmed.match(
+    /(?:drive\.google\.com|drive\.usercontent\.google\.com)\/(?:open|uc|download)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/
+  );
   if (driveQueryMatch?.[1]) {
     return `https://drive.google.com/thumbnail?id=${driveQueryMatch[1]}&sz=w1200`;
   }
@@ -2648,9 +2650,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const cleanSummary = payload.summary.trim().slice(0, 1500);
-    const cleanRecordingUrl = (payload.recordingUrl || '').trim().slice(0, 500);
-    const cleanMeetLink = (payload.meetLink || '').trim().slice(0, 300);
-    let finalPhotoUrl = normalizeExternalImageUrl(payload.externalPhotoUrl || '').slice(0, 600);
+    const cleanRecordingUrl = (payload.recordingUrl || '').trim().replace(/\s+/g, '').slice(0, 500);
+    const cleanMeetLink = (payload.meetLink || '').trim().replace(/\s+/g, '').slice(0, 300);
+    const rawExternalPhoto = (payload.externalPhotoUrl || '').trim();
+    if (/drive\.google\.com\/drive\/folders\//i.test(rawExternalPhoto)) {
+      return {
+        ok: false,
+        error:
+          'Link yang ditempel adalah folder Google Drive. Buka folder tersebut, klik kanan 1 file foto screenshot -> Bagikan -> Salin link filenya.',
+      };
+    }
+
+    let finalPhotoUrl = normalizeExternalImageUrl(rawExternalPhoto).slice(0, 600);
     let finalStoragePath = '';
 
     if (finalPhotoUrl && !finalPhotoUrl.startsWith('https://')) {
@@ -2675,13 +2686,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         finalPhotoUrl = downloadUrl.slice(0, 600);
         finalStoragePath = objectPath.slice(0, 250);
       } catch (storageErr: any) {
+        const sCode =
+          storageErr && typeof storageErr === 'object' && 'code' in storageErr
+            ? String((storageErr as any).code)
+            : '';
         const sMsg = storageErr instanceof Error ? storageErr.message : String(storageErr);
-        console.warn('Firebase Storage upload error:', sMsg);
+        console.warn('Firebase Storage upload error:', sCode, sMsg);
         if (!finalPhotoUrl) {
+          const isUnauthorized = sCode === 'storage/unauthorized';
           return {
             ok: false,
-            error:
-              'Upload file foto ke Firebase Storage gagal (kemungkinan Storage belum diaktifkan atau aturan storage.rules di Firebase Console al-bayan-cb84f belum dipasang). Sebagai alternatif langsung, tempel Link Foto Google Drive pada kolom "Atau Link Foto (Google Drive / URL)".',
+            error: isUnauthorized
+              ? 'Izin Firebase Storage ditolak (storage/unauthorized). Buka Firebase Console > Storage > Rules lalu tempel aturan storage.rules, atau gunakan tab "Link Google Drive (Gratis Tanpa Storage)".'
+              : `Firebase Storage belum aktif di project al-bayan-cb84f (${sCode || 'bucket belum dibuat / butuh paket Blaze'}). Gunakan tab "Link Google Drive (Gratis Tanpa Storage)" agar foto langsung tersimpan tanpa aktivasi Storage.`,
           };
         }
       }
@@ -2690,7 +2707,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!finalPhotoUrl && !cleanRecordingUrl && !cleanMeetLink && cleanSummary.length < 5) {
       return {
         ok: false,
-        error: 'Unggah minimal 1 foto screenshot GMeet, link foto Google Drive, link rekaman, atau ringkasan pertemuan.',
+        error: 'Unggah minimal 1 link foto Google Drive / file screenshot GMeet, link rekaman, atau ringkasan pertemuan.',
       };
     }
 
@@ -2699,7 +2716,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         docId: docRef.id,
         classCode: cleanClassCode,
         teacherUid: currentUser.uid,
-        authorName: (profile.displayName || 'Guru Bahasa Arab').trim().slice(0, 80),
+        authorName: (profile.displayName || '').trim().slice(0, 80) || 'Guru Bahasa Arab',
         meetingId: payload.meetingId,
         meetingDate: cleanDate,
         title: cleanTitle,
